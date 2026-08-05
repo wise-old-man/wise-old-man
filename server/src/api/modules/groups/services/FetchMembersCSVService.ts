@@ -9,7 +9,7 @@ export async function fetchGroupMembersCSV(
 ): AsyncResult<string, { code: 'GROUP_NOT_FOUND' }> {
   const [group, memberships] = await Promise.all([
     prisma.group.findFirst({
-      where: { id: groupId },
+      where: { id: groupId, deletedAt: null },
       include: {
         roleOrders: true
       }
