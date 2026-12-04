@@ -79,7 +79,13 @@ export function calculateValueDiff(metric: Metric, startSnapshot: Snapshot, endS
   const startValue = startSnapshot && startSnapshot[valueKey] ? startSnapshot[valueKey] : -1;
   const endValue = endSnapshot && endSnapshot[valueKey] ? endSnapshot[valueKey] : -1;
 
-  let gainedValue = roundNumber(Math.max(0, endValue - Math.max(startValue, 0)), 5);
+  // Some activity scores can decrease, unlike most metrics (see getNegativeGains in snapshot.utils.ts)
+  const canHaveNegativeGains =
+    [Metric.LAST_MAN_STANDING, Metric.PVP_ARENA].includes(metric) && startValue >= 0 && endValue >= 0;
+
+  let gainedValue = canHaveNegativeGains
+    ? roundNumber(endValue - startValue, 5)
+    : roundNumber(Math.max(0, endValue - Math.max(startValue, 0)), 5);
 
   // Some players with low total level (but high exp) can sometimes fall off the hiscores
   // causing their starting exp to be -1, this would then cause the diff to think
