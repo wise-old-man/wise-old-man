@@ -366,7 +366,16 @@ function groupAchievementsByType(achievements: AchievementProgressResponse[]) {
     group.achievements.push(a);
   });
 
-  return groups.sort((a, b) => METRICS.indexOf(a.metric) - METRICS.indexOf(b.metric));
+  // Order groups like the "Nearest achievements" overview above: by how close
+  // the next incomplete achievement is, with completed groups last and the
+  // usual metric order breaking ties.
+  const nextProgress = (group: (typeof groups)[number]) =>
+    group.achievements.find((a) => !a.createdAt)?.absoluteProgress ?? -1;
+
+  return groups.sort((a, b) => {
+    const byProgress = nextProgress(b) - nextProgress(a);
+    return byProgress !== 0 ? byProgress : METRICS.indexOf(a.metric) - METRICS.indexOf(b.metric);
+  });
 }
 
 function formatThreshold(threshold: number) {
