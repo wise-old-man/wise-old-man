@@ -8,7 +8,7 @@ import {
   CreateCompetitionPayload,
   GroupDetailsResponse,
   GroupResponse,
-  Metric,
+  WeightedMetric,
 } from "@wise-old-man/utils";
 import { cn } from "~/utils/styling";
 import { useToast } from "~/hooks/useToast";
@@ -47,7 +47,7 @@ export function CreateCompetitionForm(props: CreateCompetitionFormProps) {
   const [type, setType] = useState<CompetitionType>(CompetitionType.CLASSIC);
 
   const [competition, setCompetition] = useState<
-    Extract<CreateCompetitionPayload, { metrics: Metric[] }> // TODO: can remove this Extract when this payload no longer has a union of (metric | metrics)
+    Extract<CreateCompetitionPayload, { metrics: WeightedMetric[] }>
   >({
     title: "",
     metrics: [],

@@ -10,6 +10,7 @@ import {
   MetricProps,
   MetricType,
   SKILLS,
+  WeightedMetric,
 } from "@wise-old-man/utils";
 import { PropsWithChildren, useMemo, useState } from "react";
 import { DateValue, TimeValue } from "react-aria";
@@ -50,7 +51,7 @@ const MAX_NAME_LENGTH = 50;
 type TimezoneOption = "utc" | "local";
 
 type Payload = Pick<
-  Extract<CreateCompetitionPayload, { metrics: Metric[] }>, // TODO: can remove this Extract when this payload no longer has a union of (metric | metrics)
+  Extract<CreateCompetitionPayload, { metrics: WeightedMetric[] }>, // TODO: can remove this Extract when this payload no longer has a union of (metric | metrics)
   "title" | "metrics" | "startsAt" | "endsAt"
 >;
 
@@ -66,13 +67,17 @@ interface CompetitionInfoFormProps {
   formActions: (disabled: boolean, hasUnsavedChanges: boolean) => JSX.Element;
 }
 
+function addDefaultWeight(metric: Metric): WeightedMetric {
+  return { metric: metric, weight: 1 };
+}
+
 export function CompetitionInfoForm(props: CompetitionInfoFormProps) {
   const { mode, competition, onCompetitionChanged, timezone, onTimezoneChanged } = props;
 
   const hasMounted = useHasMounted();
 
   const [title, setTitle] = useState(competition.title);
-  const [metrics, setMetrics] = useState(competition.metrics);
+  const [metrics, setMetrics] = useState<WeightedMetric[]>(competition.metrics);
 
   const timezoneOffset = useMemo(() => {
     return timezone === "utc" ? new Date().getTimezoneOffset() * 60_000 : 0;
@@ -217,11 +222,23 @@ export function CompetitionInfoForm(props: CompetitionInfoFormProps) {
 }
 
 function CompetitionFormMetricPicker(props: {
-  metrics: Metric[];
-  onMetricsChanged: (metrics: Metric[]) => void;
+  metrics: WeightedMetric[];
+  onMetricsChanged: (metrics: WeightedMetric[]) => void;
 }) {
   function handleRemoveMetric(metric: Metric) {
-    props.onMetricsChanged(props.metrics.filter((m) => m !== metric));
+    props.onMetricsChanged(props.metrics.filter((m) => m.metric !== metric));
+  }
+
+  function setWeight(metric: Metric, weight: string) {
+    const parsedWeight: number = Number(weight);
+
+    const newItems: WeightedMetric[] = props.metrics.map((m) => {
+      if (m.metric !== metric) return m;
+
+      return { metric, weight: parsedWeight };
+    });
+
+    props.onMetricsChanged(newItems);
   }
 
   return (
@@ -254,18 +271,32 @@ function CompetitionFormMetricPicker(props: {
               <ul>
                 {props.metrics.map((m) => (
                   <li
-                    key={m}
+                    key={m.metric}
                     className="flex items-center justify-between border-b border-gray-500 px-4 py-3 last:border-b-0"
                   >
                     <div className="flex h-8 items-center gap-x-3">
-                      <MetricIcon metric={m} />
-                      <span className="text-sm font-semibold">{MetricProps[m].name}</span>
+                      <MetricIcon metric={m.metric} />
+                      <span className="text-sm font-semibold">{MetricProps[m.metric].name}</span>
+                    </div>
+                    <div className="ml-auto mr-3 flex max-w-[120px] gap-x-3">
+                      <Label htmlFor="title" className="flex items-center text-xs text-gray-200">
+                        Weight
+                      </Label>
+                      <Input
+                        id={`${m.metric}-weight`}
+                        type="number"
+                        step="0.1"
+                        min="1"
+                        placeholder="1.0"
+                        value={m.weight}
+                        onChange={(e) => setWeight(m.metric, e.target.value)}
+                      />
                     </div>
                     <button
                       type="button"
-                      aria-label={`Remove ${MetricProps[m].name}`}
+                      aria-label={`Remove ${MetricProps[m.metric].name}`}
                       className="rounded p-1 hover:bg-gray-500"
-                      onClick={() => handleRemoveMetric(m)}
+                      onClick={() => handleRemoveMetric(m.metric)}
                     >
                       <CloseIcon className="h-4 w-4 text-gray-200" />
                     </button>
@@ -282,8 +313,8 @@ function CompetitionFormMetricPicker(props: {
 
 function MetricDropdown(
   props: PropsWithChildren<{
-    metrics: Metric[];
-    onMetricsSelected: (metric: Metric[]) => void;
+    metrics: WeightedMetric[];
+    onMetricsSelected: (metric: WeightedMetric[]) => void;
   }>,
 ) {
   const { metrics, onMetricsSelected } = props;
@@ -306,8 +337,13 @@ function MetricDropdown(
         setOpen(o);
         if (o) goToPage("root");
       }}
-      value={metrics}
-      onValueChanged={(val) => onMetricsSelected(val as Metric[])}
+      value={metrics.map((m) => m.metric)}
+      onValueChanged={(val) => {
+        const withWeights: WeightedMetric[] = val.map(
+          (v) => metrics.find((m) => m.metric === v) ?? { metric: v as Metric, weight: 1 },
+        );
+        onMetricsSelected(withWeights);
+      }}
     >
       <ComboboxTrigger asChild>{props.children}</ComboboxTrigger>
       <ComboboxContent
@@ -356,7 +392,7 @@ function MetricDropdown(
                         key={preset.name}
                         value={preset.name}
                         onSelect={() => {
-                          onMetricsSelected(preset.metrics);
+                          onMetricsSelected(preset.metrics.map(addDefaultWeight));
                           setOpen(false);
                         }}
                         className="flex justify-between"
@@ -483,7 +519,7 @@ function checkUnsavedChanges(previous: Payload, next: Payload, timezone: Timezon
   );
 }
 
-function hasSameMetrics(previous: Metric[], next: Metric[]) {
+function hasSameMetrics(previous: WeightedMetric[], next: WeightedMetric[]) {
   const nextSet = new Set(next);
   return previous.every((metric) => nextSet.has(metric)) && previous.length === next.length;
 }

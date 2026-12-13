@@ -5,9 +5,8 @@ import { useMutation } from "@tanstack/react-query";
 import {
   CompetitionDetailsResponse,
   CompetitionType,
-  Metric,
   CompetitionTeam,
-  PlayerResponse,
+  WeightedMetric,
 } from "@wise-old-man/utils";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -178,7 +177,12 @@ function GeneralSection(props: EditCompetitionFormProps & { verificationCode: st
   const [timezone, setTimezone] = useState<TimezoneOption>("local");
 
   const editGeneralMutation = useMutation({
-    mutationFn: (payload: { title: string; metrics: Metric[]; startsAt: Date; endsAt: Date }) => {
+    mutationFn: (payload: {
+      title: string;
+      metrics: WeightedMetric[];
+      startsAt: Date;
+      endsAt: Date;
+    }) => {
       return client.competitions.editCompetition(competition.id, payload, verificationCode);
     },
     onSuccess: () => {
@@ -201,7 +205,7 @@ function GeneralSection(props: EditCompetitionFormProps & { verificationCode: st
         timezone={timezone}
         competition={{
           title: competition.title,
-          metrics: competition.metrics.map((m) => m.metric),
+          metrics: competition.metrics,
           startsAt: competition.startsAt,
           endsAt: competition.endsAt,
         }}
