@@ -2,17 +2,51 @@
 
 import { PropsWithChildren, createContext, useContext, useEffect, useState } from "react";
 
-export const CHALLENGER_PREFIX = "/c";
+/**
+ * Link Challenger: a trap for scrapers.
+ *
+ * Server-rendered links point to "/c/<path>". Cloudflare blocks "/c/" for unverified bots,
+ * and next.config.js redirects it to "/<path>" for everyone else (Googlebot, Google referrals).
+ * Scrapers that crawl the raw HTML fall into the trap. Real users (should) never see the "/c/" links:
+ *
+ * 1. After their first interaction (mousemove, keydown, touchstart), links render without the prefix.
+ * 2. If they click before React hydrates (slow device, broken JS), the inline script removes the prefix.
+ * 3. Googlebot gets links without the prefix, so Google doesn't index "/c/" URLs.
+ *    Prefixed links are "nofollow", so Google shouldn't crawl them from the raw HTML either.
+ */
 
-// Google renders JS and reads links from the rendered page. Giving it the real links
-// keeps the /c/ URLs out of its index. Bots that fake this user agent still get challenged
-// by Cloudflare on every page, so this exception is cheap.
+const CHALLENGER_PREFIX = "/c";
+
 const SEARCH_ENGINE_UA_REGEX = /Googlebot|Google-InspectionTool/i;
+
+// Plain JS, because it must run before React hydrates. Bots that scrape the HTML never click.
+const UNPREFIX_ON_CLICK_SCRIPT = `
+(function () {
+  function unprefix(e) {
+    if (!e.isTrusted || !e.target.closest) return;
+    var a = e.target.closest('a[href^="${CHALLENGER_PREFIX}/"]');
+    if (a) a.setAttribute("href", a.getAttribute("href").slice(${CHALLENGER_PREFIX.length}));
+  }
+  ["click", "auxclick", "contextmenu"].forEach(function (name) {
+    document.addEventListener(name, unprefix, true);
+  });
+})();
+`;
 
 const InteractionDetectedContext = createContext(false);
 
-export function useInteractionDetected() {
-  return useContext(InteractionDetectedContext);
+export function useChallengedLinkProps<T extends { href?: unknown; rel?: string }>(props: T): T {
+  const interactionDetected = useContext(InteractionDetectedContext);
+
+  if (
+    interactionDetected ||
+    typeof props.href !== "string" ||
+    props.href.startsWith(CHALLENGER_PREFIX + "/")
+  ) {
+    return props;
+  }
+
+  return { ...props, href: `${CHALLENGER_PREFIX}${props.href}`, rel: "nofollow" };
 }
 
 export function LinkChallengerProvider(props: PropsWithChildren) {
@@ -46,6 +80,7 @@ export function LinkChallengerProvider(props: PropsWithChildren) {
 
   return (
     <InteractionDetectedContext.Provider value={interactionDetected}>
+      <script dangerouslySetInnerHTML={{ __html: UNPREFIX_ON_CLICK_SCRIPT }} />
       {props.children}
     </InteractionDetectedContext.Provider>
   );
