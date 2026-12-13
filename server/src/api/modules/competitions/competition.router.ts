@@ -6,9 +6,9 @@ import { CompetitionCSVTableType, CompetitionStatus, CompetitionType, Metric } f
 import { assertNever } from '../../../utils/assert-never.util';
 import { BadRequestErrorZ, ForbiddenErrorZ, NotFoundErrorZ } from '../../errors';
 import {
+  formatCompetitionTopHistoryResponse,
   formatCompetitionDetailsResponse,
-  formatCompetitionResponse,
-  formatParticipantHistoryResponse
+  formatCompetitionResponse
 } from '../../responses';
 import { checkAdminPermission, checkCompetitionVerificationCode } from '../../util/middlewares';
 import { getRequestIpHash } from '../../util/request';
@@ -104,14 +104,21 @@ router.post(
       );
     }
 
-    req.body.metrics = [parsed.data];
+    req.body.metrics = [{ metric: parsed.data, weight: 1 }];
 
     next();
   },
   validateRequest({
     body: z.object({
       title: z.string().min(1).max(50),
-      metrics: z.array(z.nativeEnum(Metric)).min(1),
+      metrics: z
+        .array(
+          z.object({
+            metric: z.nativeEnum(Metric),
+            weight: z.number().min(0)
+          })
+        )
+        .min(1),
       startsAt: getDateSchema('startsAt'),
       endsAt: getDateSchema('endsAt'),
       groupId: z.optional(idSchema),
@@ -232,7 +239,16 @@ router.put(
     }),
     body: z.object({
       title: z.optional(z.string().min(1).max(50)),
-      metrics: z.optional(z.array(z.nativeEnum(Metric)).min(1)),
+      metrics: z.optional(
+        z
+          .array(
+            z.object({
+              metric: z.nativeEnum(Metric),
+              weight: z.number().min(0)
+            })
+          )
+          .min(1)
+      ),
       startsAt: z.optional(getDateSchema('startsAt')),
       endsAt: z.optional(getDateSchema('endsAt')),
       participants: z.optional(z.array(z.string())),
@@ -436,7 +452,7 @@ router.get(
     }
 
     const response = result.value.map(({ player, history }) =>
-      formatParticipantHistoryResponse(player, history)
+      formatCompetitionTopHistoryResponse(player, history)
     );
 
     res.status(200).json(response);

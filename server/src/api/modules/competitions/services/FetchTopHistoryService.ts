@@ -1,7 +1,9 @@
 import { AsyncResult, complete, isErrored } from '@attio/fetchable';
 import prisma from '../../../../prisma';
 import { Metric, Player, Snapshot } from '../../../../types';
+import { calculateWeightedMetricHistory } from '../../../../utils/calculate-weighted-metric-history.util';
 import { getMetricValueKey } from '../../../../utils/get-metric-value-key.util';
+import { CompetitionTopHistoryResponse } from '../../../responses/competition-top-history.response';
 import { fetchCompetitionDetails } from './FetchCompetitionDetailsService';
 
 export async function fetchCompetitionTopHistory({
@@ -15,10 +17,7 @@ export async function fetchCompetitionTopHistory({
 }): AsyncResult<
   Array<{
     player: Player;
-    history: Array<{
-      value: number;
-      date: Date;
-    }>;
+    history: CompetitionTopHistoryResponse['history'];
   }>,
   { code: 'COMPETITION_NOT_FOUND' } | { code: 'INVALID_DATE_RANGE' }
 > {
@@ -34,7 +33,11 @@ export async function fetchCompetitionTopHistory({
   const { competition, participations, metrics: competitionMetrics } = detailsResult.value;
 
   const topPlayers = participations.slice(0, limit).map(p => p.player);
-  const metricValueKeys = (metrics ?? competitionMetrics.map(m => m.metric)).map(getMetricValueKey);
+  const weightedMetrics = (metrics ?? competitionMetrics.map(m => m.metric)).map(metric => ({
+    metric,
+    weight: Number(competitionMetrics.find(m => m.metric === metric)?.weight ?? 1)
+  }));
+  const metricValueKeys = weightedMetrics.map(({ metric }) => metric);
 
   const snapshots = (await prisma.snapshot.findMany({
     where: {
@@ -49,7 +52,7 @@ export async function fetchCompetitionTopHistory({
     select: {
       playerId: true,
       createdAt: true,
-      ...Object.fromEntries(metricValueKeys.map(key => [key, true]))
+      ...Object.fromEntries(metricValueKeys.map(metric => [getMetricValueKey(metric), true]))
     }
   })) as unknown as Snapshot[];
 
@@ -70,25 +73,8 @@ export async function fetchCompetitionTopHistory({
 
       const history = snapshots
         .map(s => {
-          let value = 0;
-
-          for (const valueKey of metricValueKeys) {
-            const metricValue = s[valueKey] ?? 0;
-
-            if (metricValue === -1) {
-              continue;
-            }
-
-            value += metricValue;
-          }
-
-          // If unranked in all metrics, show as -1 (unranked)
-          if (value === 0) {
-            value = -1;
-          }
-
           return {
-            value,
+            ...calculateWeightedMetricHistory(s, weightedMetrics),
             date: s.createdAt
           };
         })
