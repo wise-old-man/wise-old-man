@@ -882,7 +882,10 @@ describe('Competition API', () => {
     it('should create with mixed metric types', async () => {
       const response = await api.post('/competitions').send({
         title: 'Test',
-        metrics: ['hunter', 'zulrah'],
+        metrics: [
+          { metric: 'hunter', weight: 1 },
+          { metric: 'zulrah', weight: 1 }
+        ],
         startsAt: VALID_START_DATE,
         endsAt: VALID_END_DATE
       });
@@ -904,7 +907,10 @@ describe('Competition API', () => {
     it('should create with multiple metrics', async () => {
       const response = await api.post('/competitions').send({
         title: 'Test',
-        metrics: ['hunter', 'fishing'],
+        metrics: [
+          { metric: 'hunter', weight: 1 },
+          { metric: 'fishing', weight: 1 }
+        ],
         startsAt: VALID_START_DATE,
         endsAt: VALID_END_DATE
       });
@@ -1434,13 +1440,13 @@ describe('Competition API', () => {
       const response = await api.put(`/competitions/${globalData.testCompetitionStarting.id}`).send({
         verificationCode: globalData.testCompetitionStarting.verificationCode,
         title: ' Worked! 👍 ',
-        metric: 'agility'
+        metrics: [{ metric: 'agility', weight: 1 }]
       });
 
       expect(response.status).toBe(200);
       expect(response.body).toMatchObject({
         title: 'Worked! 👍',
-        metric: 'agility'
+        metrics: [{ metric: 'agility', weight: 1 }]
       });
       expect(response.body.participantCount).toBe(0);
       expect(response.body.participations.length).toBe(0);
@@ -1635,12 +1641,13 @@ describe('Competition API', () => {
       );
     });
 
+    // Questionable test with the change in how the metrics is sent in.
     it('should edit a single metric', async () => {
       const createResponse = await api.post('/competitions').send({
         title: 'Test Metrics',
         startsAt: new Date(Date.now() + 1_200_000),
         endsAt: new Date(Date.now() + 2_400_000),
-        metric: 'agility'
+        metrics: [{ metric: 'agility', weight: 1 }]
       });
 
       expect(createResponse.status).toBe(201);
@@ -1651,7 +1658,7 @@ describe('Competition API', () => {
 
       const firstUpdateResponse = await api.put(`/competitions/${createResponse.body.competition.id}`).send({
         verificationCode: createResponse.body.verificationCode,
-        metric: 'hunter'
+        metrics: [{ metric: 'hunter', weight: 1 }]
       });
 
       expect(firstUpdateResponse.status).toBe(200);
@@ -1660,7 +1667,7 @@ describe('Competition API', () => {
 
       const secondUpdateResponse = await api.put(`/competitions/${createResponse.body.competition.id}`).send({
         verificationCode: createResponse.body.verificationCode,
-        metric: 'zulrah'
+        metrics: [{ metric: 'zulrah', weight: 1 }]
       });
 
       expect(secondUpdateResponse.status).toBe(200);
@@ -1671,7 +1678,7 @@ describe('Competition API', () => {
 
       const thirdUpdateResponse = await api.put(`/competitions/${createResponse.body.competition.id}`).send({
         verificationCode: createResponse.body.verificationCode,
-        metric: 'agility'
+        metrics: [{ metric: 'agility', weight: 1 }]
       });
 
       expect(thirdUpdateResponse.status).toBe(200);
@@ -1732,7 +1739,10 @@ describe('Competition API', () => {
 
       const firstUpdateResponse = await api.put(`/competitions/${createResponse.body.competition.id}`).send({
         verificationCode: createResponse.body.verificationCode,
-        metrics: ['hunter', 'firemaking']
+        metrics: [
+          { metric: 'hunter', weight: 1 },
+          { metric: 'firemaking', weight: 1 }
+        ]
       });
 
       expect(firstUpdateResponse.status).toBe(200);
@@ -1744,7 +1754,10 @@ describe('Competition API', () => {
 
       const secondUpdateResponse = await api.put(`/competitions/${createResponse.body.competition.id}`).send({
         verificationCode: createResponse.body.verificationCode,
-        metrics: ['zulrah', 'wintertodt']
+        metrics: [
+          { metric: 'zulrah', weight: 1 },
+          { metric: 'wintertodt', weight: 1 }
+        ]
       });
 
       expect(secondUpdateResponse.status).toBe(200);
@@ -1756,7 +1769,10 @@ describe('Competition API', () => {
 
       const thirdUpdateResponse = await api.put(`/competitions/${createResponse.body.competition.id}`).send({
         verificationCode: createResponse.body.verificationCode,
-        metrics: ['cooking', 'agility']
+        metrics: [
+          { metric: 'cooking', weight: 1 },
+          { metric: 'agility', weight: 1 }
+        ]
       });
 
       expect(thirdUpdateResponse.status).toBe(200);
@@ -1825,7 +1841,7 @@ describe('Competition API', () => {
         title: 'Test Metrics',
         startsAt: new Date(Date.now() + 1_200_000),
         endsAt: new Date(Date.now() + 2_400_000),
-        metrics: ['agility']
+        metrics: [{ metric: 'agility', weight: 1 }]
       });
       expect(createResponse.status).toBe(201);
       expect(createResponse.body.competition.metric).toBe('agility');
@@ -1849,14 +1865,17 @@ describe('Competition API', () => {
         title: 'Test Metrics',
         startsAt: new Date(Date.now() + 1_200_000),
         endsAt: new Date(Date.now() + 2_400_000),
-        metrics: ['agility']
+        metrics: [{ metric: 'agility', weight: 1 }]
       });
       expect(createResponse.status).toBe(201);
       expect(createResponse.body.competition.metric).toBe('agility');
 
       const editResponse = await api.put(`/competitions/${createResponse.body.competition.id}`).send({
         verificationCode: createResponse.body.verificationCode,
-        metrics: ['agility', 'zulrah']
+        metrics: [
+          { metric: 'agility', weight: 1 },
+          { metric: 'zulrah', weight: 1 }
+        ]
       });
       expect(editResponse.status).toBe(200);
       expect(editResponse.body.metrics).toEqual([
@@ -3617,6 +3636,102 @@ describe('Competition API', () => {
       expect(response.body.participations[4].levels).toMatchObject({ start: -1, end: -1, gained: 0 }); // should be the default for non-skill competitions
     });
 
+    it('should calculate deltas when cached snapshots are missing', async () => {
+      const competitionId = globalData.testCompetitionStarted.id;
+      const rorro = await prisma.player.findFirstOrThrow({
+        where: { username: 'rorro' },
+        select: { id: true }
+      });
+      const participation = await prisma.participation.findUniqueOrThrow({
+        where: {
+          playerId_competitionId: {
+            playerId: rorro.id,
+            competitionId
+          }
+        },
+        select: {
+          startSnapshotDate: true,
+          endSnapshotDate: true
+        }
+      });
+
+      try {
+        await prisma.participation.update({
+          where: {
+            playerId_competitionId: {
+              playerId: rorro.id,
+              competitionId
+            }
+          },
+          data: {
+            startSnapshotDate: null,
+            endSnapshotDate: null
+          }
+        });
+
+        const response = await api.get(`/competitions/${competitionId}`).query({
+          usernames: ['rorro']
+        });
+
+        expect(response.status).toBe(200);
+        expect(response.body.participations[0]).toMatchObject({
+          player: { username: 'rorro' },
+          progress: { start: 500, end: 557, gained: 57 }
+        });
+      } finally {
+        await prisma.participation.update({
+          where: {
+            playerId_competitionId: {
+              playerId: rorro.id,
+              competitionId
+            }
+          },
+          data: participation
+        });
+      }
+    });
+
+    it('should apply the stored metric weight to gains', async () => {
+      const competitionId = globalData.testCompetitionStarted.id;
+      const metric = await prisma.competitionMetric.findUniqueOrThrow({
+        where: {
+          competitionId_metric: {
+            competitionId,
+            metric: 'zulrah'
+          }
+        }
+      });
+
+      try {
+        const updateResponse = await api.put(`/competitions/${competitionId}`).send({
+          verificationCode: globalData.testCompetitionStarted.verificationCode,
+          metrics: [{ metric: 'zulrah', weight: 1.5 }]
+        });
+
+        expect(updateResponse.status).toBe(200);
+        expect(updateResponse.body.metrics).toMatchObject([{ metric: 'zulrah', weight: 1.5 }]);
+
+        const response = await api.get(`/competitions/${competitionId}`);
+
+        expect(response.status).toBe(200);
+        expect(response.body.metrics).toMatchObject([{ metric: 'zulrah', weight: 1.5 }]);
+        expect(response.body.participations.find(p => p.player.username === 'rorro')).toMatchObject({
+          progress: { start: 500, end: 557, gained: 85.5 },
+          deltas: [{ metric: 'zulrah', values: { start: 500, end: 557, gained: 85.5 } }]
+        });
+      } finally {
+        await prisma.competitionMetric.update({
+          where: {
+            competitionId_metric: {
+              competitionId,
+              metric: 'zulrah'
+            }
+          },
+          data: { weight: metric.weight }
+        });
+      }
+    });
+
     it('should view details (other metric)', async () => {
       const response = await api
         .get(`/competitions/${globalData.testCompetitionStarted.id}`)
@@ -3919,7 +4034,10 @@ describe('Competition API', () => {
 
       const createResponse = await api.post('/competitions').send({
         title: 'Test',
-        metrics: ['hunter', 'fishing'],
+        metrics: [
+          { metric: 'hunter', weight: 1 },
+          { metric: 'fishing', weight: 1 }
+        ],
         startsAt: startDate,
         endsAt: endDate,
         participants: ['sue', 'reed', 'johnny', 'ben']
@@ -4787,7 +4905,10 @@ describe('Competition API', () => {
 
       const createResponse = await api.post('/competitions').send({
         title: 'Test',
-        metrics: ['hunter', 'fishing'],
+        metrics: [
+          { metric: 'hunter', weight: 1 },
+          { metric: 'fishing', weight: 1 }
+        ],
         startsAt: startDate,
         endsAt: endDate,
         participants: ['toblink', 'tobilical', 'tobicula', 'tobinky']
@@ -5532,7 +5653,10 @@ describe('Competition API', () => {
 
       const createResponse = await api.post('/competitions').send({
         title: 'Test',
-        metrics: ['hunter', 'fishing'],
+        metrics: [
+          { metric: 'hunter', weight: 1 },
+          { metric: 'fishing', weight: 1 }
+        ],
         startsAt: startDate,
         endsAt: endDate,
         participants: ['morticia', 'gomez', 'thing', 'fester']

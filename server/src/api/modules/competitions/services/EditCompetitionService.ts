@@ -22,9 +22,14 @@ import {
   validateTeamDuplicates
 } from '../competition.utils';
 
+interface WeightedMetric {
+  metric: Metric;
+  weight: number;
+}
+
 interface EditCompetitionPayload {
   title?: string;
-  metrics?: Metric[];
+  metrics?: WeightedMetric[];
   startsAt?: Date;
   endsAt?: Date;
   participants?: string[];
@@ -259,7 +264,7 @@ async function executeUpdate(
   competitionId: number,
   groupId: number | null,
   competitionUpdatePayload: PrismaTypes.CompetitionUpdateInput,
-  nextMetrics: Metric[] | undefined,
+  nextMetrics: WeightedMetric[] | undefined,
   nextParticipations: PartialParticipation[] | undefined
 ): AsyncResult<
   {
@@ -290,14 +295,17 @@ async function executeUpdate(
         });
 
         const { excessMetrics, missingMetrics } = getMetricDiffs(
-          currentMetrics.map(m => m.metric),
+          currentMetrics.map(m => ({
+            metric: m.metric,
+            weight: m.weight == null ? 1 : Number(m.weight)
+          })),
           nextMetrics
         );
 
         await transaction.competitionMetric.updateMany({
           where: {
             competitionId,
-            metric: { in: excessMetrics }
+            metric: { in: excessMetrics.map(m => m.metric) }
           },
           data: {
             deletedAt: new Date()
@@ -309,15 +317,39 @@ async function executeUpdate(
             where: {
               competitionId_metric: {
                 competitionId,
-                metric
+                metric: metric.metric
               }
             },
             create: {
               competitionId,
-              metric
+              metric: metric.metric,
+              weight: metric.weight
             },
             update: {
-              deletedAt: null
+              deletedAt: null,
+              weight: metric.weight
+            }
+          });
+        }
+
+        const updatedMetrics = getUpdatedMetrics(
+          currentMetrics.map(m => ({
+            metric: m.metric,
+            weight: m.weight == null ? 1 : Number(m.weight)
+          })),
+          nextMetrics
+        );
+
+        for (const metric of updatedMetrics) {
+          await transaction.competitionMetric.update({
+            where: {
+              competitionId_metric: {
+                competitionId,
+                metric: metric.metric
+              }
+            },
+            data: {
+              weight: metric.weight
             }
           });
         }
@@ -503,11 +535,18 @@ function getParticipationDiffs(
   };
 }
 
-function getMetricDiffs(currentMetrics: Metric[], nextMetrics: Metric[]) {
+function getMetricDiffs(currentMetrics: WeightedMetric[], nextMetrics: WeightedMetric[]) {
   return {
-    excessMetrics: currentMetrics.filter(m => !nextMetrics.includes(m)),
-    missingMetrics: nextMetrics.filter(m => !currentMetrics.includes(m))
+    excessMetrics: currentMetrics.filter(m => !nextMetrics.find(nm => nm.metric === m.metric)),
+    missingMetrics: nextMetrics.filter(m => !currentMetrics.find(cm => cm.metric === m.metric))
   };
+}
+
+function getUpdatedMetrics(currentMetrics: WeightedMetric[], nextMetrics: WeightedMetric[]) {
+  return nextMetrics.filter(nextMetric => {
+    const currentMetric = currentMetrics.find(current => current.metric === nextMetric.metric);
+    return currentMetric !== undefined && currentMetric.weight !== nextMetric.weight;
+  });
 }
 
 async function getValidatedParticipations(

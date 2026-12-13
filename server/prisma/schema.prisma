@@ -97,6 +97,7 @@ model CompetitionTimeEvent {
 model CompetitionMetric {
   competitionId Int
   metric        Metric
+  weight        Decimal?
   createdAt     DateTime  @default(now()) @db.Timestamptz(6)
   deletedAt     DateTime? @db.Timestamptz(6)
 

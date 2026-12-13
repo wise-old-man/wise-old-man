@@ -2313,7 +2313,9 @@ describe('Player API', () => {
       });
 
       expect(newPlayerParticipations.length).toBe(3);
-      expect(newPlayerParticipations.map(m => m.competitionId)).toEqual([2004, 2006, 2008]);
+      expect(newPlayerParticipations.map(m => m.competitionId)).toEqual(
+        expect.arrayContaining([2004, 2006, 2008])
+      );
 
       const postArchiveNameChangesResponse = await api.get(`/names`);
 

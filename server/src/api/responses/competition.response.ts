@@ -42,7 +42,7 @@ export function formatCompetitionResponse(
     // Include both for backward compatibility, eventually we will remove `metric` field.
     metric: sortedMetrics[0]?.metric ?? Metric.OVERALL,
     metrics: sortedMetrics.map(m => ({
-      weight: 1,
+      weight: Number(m.weight ?? 1),
       ...pick(m, 'metric', 'createdAt')
     })),
     participantCount: competition.participantCount,

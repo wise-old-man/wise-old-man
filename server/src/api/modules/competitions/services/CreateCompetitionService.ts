@@ -20,9 +20,14 @@ import {
   validateTeamDuplicates
 } from '../competition.utils';
 
+interface WeightedMetric {
+  weight: number;
+  metric: Metric;
+}
+
 interface CreateCompetitionPayload {
   title: string;
-  metrics: Metric[];
+  metrics: WeightedMetric[];
   startsAt: Date;
   endsAt: Date;
   groupId?: number;
@@ -107,7 +112,7 @@ export async function createCompetition(
         creatorIpHash,
         metrics: {
           createMany: {
-            data: metrics.map(metric => ({ metric }))
+            data: metrics.map(({ metric, weight }) => ({ metric, weight }))
           }
         },
         participations: {

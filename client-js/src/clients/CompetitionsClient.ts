@@ -1,6 +1,7 @@
 import {
   CompetitionCSVTableType,
   CompetitionDetailsResponse,
+  CompetitionTopHistoryResponse,
   CompetitionResponse,
   CompetitionStatus,
   CompetitionTeam,
@@ -9,8 +10,7 @@ import {
   EditCompetitionPayload,
   GenericCountMessageResponse,
   GenericMessageResponse,
-  Metric,
-  ParticipantHistoryResponse
+  Metric
 } from '../api-types';
 import { PaginationOptions } from '../utils';
 import BaseAPIClient from './BaseAPIClient';
@@ -67,7 +67,7 @@ export default class CompetitionsClient extends BaseAPIClient {
    * @returns A list of competition progress objects, including the player and their value history over time.
    */
   getCompetitionTopHistory(id: number, metrics?: Metric[], limit?: number) {
-    return this.getRequest<Array<ParticipantHistoryResponse>>(`/competitions/${id}/top-history`, {
+    return this.getRequest<Array<CompetitionTopHistoryResponse>>(`/competitions/${id}/top-history`, {
       metrics,
       limit
     });
