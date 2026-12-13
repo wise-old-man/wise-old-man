@@ -14,6 +14,8 @@ import {
   ReferenceArea,
 } from "recharts";
 import { cn } from "~/utils/styling";
+import { CompetitionWeightedBreakdown } from "./competitions/CompetitionWeightedBreakdown";
+import { WeightedMetricContribution } from "~/utils/weighted-competition";
 
 const GRID_STYLE = { stroke: "#1f2937" };
 const X_AXIS_TICK_LINE = { stroke: "#1f2937" };
@@ -26,6 +28,7 @@ export interface LineChartDataset {
   data: Array<{
     time: number;
     value: number;
+    breakdown?: WeightedMetricContribution[];
   }>;
 }
 
@@ -189,7 +192,8 @@ export default function LineChart(props: LineChartProps) {
               const labelFormatter = tooltipLabelFormatter || defaultTooltipLabelFormatter;
               const valueFormatter = tooltipValueFormatter || defaultTooltipValueFormatter;
 
-              const { name, value, stroke } = payload[0];
+              const { name, value, stroke, payload: point } = payload[0];
+              const breakdown = (point as LineChartDataset["data"][number]).breakdown;
 
               return (
                 <ChartTooltip
@@ -197,6 +201,7 @@ export default function LineChart(props: LineChartProps) {
                   name={String(name) || "Value"}
                   value={valueFormatter(Number(value))}
                   label={labelFormatter(label)}
+                  breakdown={breakdown}
                 />
               );
             }}
@@ -307,10 +312,11 @@ interface ChartTooltipProps {
   label: string;
   value: string;
   stroke?: string;
+  breakdown?: WeightedMetricContribution[];
 }
 
 function ChartTooltip(props: ChartTooltipProps) {
-  const { label, value, name, stroke } = props;
+  const { label, value, name, stroke, breakdown } = props;
 
   return (
     <div className="flex flex-col overflow-hidden rounded border border-gray-500 bg-gray-700 shadow-lg outline-none">
@@ -322,6 +328,11 @@ function ChartTooltip(props: ChartTooltipProps) {
         </div>
         <span>{value}</span>
       </div>
+      {breakdown && breakdown.length > 0 && (
+        <div className="border-t border-gray-500 px-3 py-2">
+          <CompetitionWeightedBreakdown items={breakdown} />
+        </div>
+      )}
     </div>
   );
 }

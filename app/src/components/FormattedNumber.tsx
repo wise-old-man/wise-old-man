@@ -13,7 +13,7 @@ interface FormattedNumberProps {
 export function FormattedNumber(props: FormattedNumberProps) {
   const { className, value, colored, lowThreshold, tooltipContent } = props;
 
-  if (value === 0) {
+  if (value === 0 && tooltipContent === undefined) {
     return <span className={className}>0</span>;
   }
 

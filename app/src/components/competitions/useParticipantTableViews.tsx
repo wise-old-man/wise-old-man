@@ -18,6 +18,8 @@ import { FormattedNumber } from "../FormattedNumber";
 import { MetricBreakdownTooltip, MetricDeltasTooltip } from "../MetricDeltasTooltip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../Tooltip";
 import { useCompetitionPageContext } from "./CompetitionPageContext";
+import { CompetitionWeightedBreakdown } from "./CompetitionWeightedBreakdown";
+import { getWeightedMetricBreakdown, getWeightedMetrics } from "~/utils/weighted-competition";
 
 import TableCogIcon from "~/assets/table_cog.svg";
 
@@ -210,7 +212,20 @@ function getViewDefinitions(
         <FormattedNumber
           value={gained}
           colored
-          tooltipContent={<MetricDeltasTooltip deltas={row.deltas} type="values" field="gained" />}
+          tooltipContent={
+            <CompetitionWeightedBreakdown
+              totalValue={gained}
+              items={getWeightedMetricBreakdown(
+                row.deltas,
+                getWeightedMetrics(
+                  competition,
+                  selectedMetric === "total"
+                    ? row.deltas.flatMap((delta) => (delta.metric === "total" ? [] : [delta.metric]))
+                    : [selectedMetric],
+                ),
+              )}
+            />
+          }
         />
       ),
     },

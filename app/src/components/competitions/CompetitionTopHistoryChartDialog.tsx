@@ -39,8 +39,10 @@ export function CompetitionTopHistoryChartDialog() {
         <DialogHeader className="space-y-1">
           <DialogTitle>Top participant history</DialogTitle>
           <DialogDescription>
-            {selectedMetric === "total" ? "Total" : MetricProps[selectedMetric].name} gained over time,
-            by the competition&apos;s top participants.
+            {selectedMetric === "total"
+              ? "Weighted score"
+              : `${MetricProps[selectedMetric].name} weighted score`}{" "}
+            gained over time, by the competition&apos;s top participants.
           </DialogDescription>
         </DialogHeader>
         <Chart enabled={isOpen} />
