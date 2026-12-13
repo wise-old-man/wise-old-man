@@ -8,10 +8,13 @@ export function Link(props: React.ComponentPropsWithoutRef<typeof NextLink>) {
 
   const href = props.href ?? "";
 
-  const prefixedHref =
-    !interactionDetected && typeof href === "string" && !href.startsWith(CHALLENGER_PREFIX + "/")
-      ? `${CHALLENGER_PREFIX}${href}`
-      : href;
+  const shouldPrefix =
+    !interactionDetected && typeof href === "string" && !href.startsWith(CHALLENGER_PREFIX + "/");
 
-  return <NextLink prefetch={false} {...props} href={prefixedHref} />;
+  if (!shouldPrefix) {
+    return <NextLink prefetch={false} {...props} />;
+  }
+
+  // "nofollow" discourages search engines from crawling (and indexing) the /c/ URLs
+  return <NextLink prefetch={false} {...props} href={`${CHALLENGER_PREFIX}${href}`} rel="nofollow" />;
 }
