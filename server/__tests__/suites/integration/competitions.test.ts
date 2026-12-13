@@ -5756,6 +5756,34 @@ describe('Competition API', () => {
         participantCount: 2 // inherits all members of the group as participants
       });
     });
+
+    it('should list group competitions filtered by status', async () => {
+      const upcomingResponse = await api.get(`/groups/${globalData.testGroup.id}/competitions`).query({ status: 'upcoming' });
+      const upcomingIds = upcomingResponse.body.map(c => c.id);
+
+      expect(upcomingResponse.status).toBe(200);
+      expect(upcomingIds).not.toContain(globalData.testCompetitionWithGroup.id);
+      expect(upcomingIds.length).toBeGreaterThan(0);
+
+      const ongoingResponse = await api.get(`/groups/${globalData.testGroup.id}/competitions`).query({ status: 'ongoing' });
+      const ongoingIds = ongoingResponse.body.map(c => c.id);
+
+      expect(ongoingResponse.status).toBe(200);
+      expect(ongoingIds).toContain(globalData.testCompetitionWithGroup.id);
+      expect(ongoingIds).not.toContain(upcomingIds[0]);
+
+      const finishedResponse = await api.get(`/groups/${globalData.testGroup.id}/competitions`).query({ status: 'finished' });
+
+      expect(finishedResponse.status).toBe(200);
+      expect(finishedResponse.body.map(c => c.id)).not.toContain(globalData.testCompetitionWithGroup.id);
+      expect(finishedResponse.body.map(c => c.id)).not.toContain(upcomingIds[0]);
+    });
+
+    it('should not list group competitions (invalid status)', async () => {
+      const response = await api.get(`/groups/${globalData.testGroup.id}/competitions`).query({ status: 'bogus' });
+
+      expect(response.status).toBe(400);
+    });
   });
 
   describe('14 - Update All', () => {

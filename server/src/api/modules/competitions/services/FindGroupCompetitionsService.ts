@@ -1,8 +1,11 @@
 import { AsyncResult, complete, errored } from '@attio/fetchable';
 import prisma from '../../../../prisma';
-import { Competition, CompetitionMetric, Group } from '../../../../types';
+import { Competition, CompetitionMetric, CompetitionStatus, Group } from '../../../../types';
 
-async function findGroupCompetitions(groupId: number): AsyncResult<
+async function findGroupCompetitions(
+  groupId: number,
+  status?: CompetitionStatus
+): AsyncResult<
   Array<{
     competition: Competition & { metrics: CompetitionMetric[]; participantCount: number };
     group: Group & { memberCount: number };
@@ -24,9 +27,23 @@ async function findGroupCompetitions(groupId: number): AsyncResult<
     return errored({ code: 'GROUP_NOT_FOUND' });
   }
 
+  const statusCondition = (() => {
+    if (!status) return {};
+    const now = new Date();
+
+    if (status === CompetitionStatus.FINISHED) {
+      return { endsAt: { lt: now } };
+    } else if (status === CompetitionStatus.UPCOMING) {
+      return { startsAt: { gt: now } };
+    } else {
+      return { startsAt: { lt: now }, endsAt: { gt: now } };
+    }
+  })();
+
   const competitions = await prisma.competition.findMany({
     where: {
-      groupId
+      groupId,
+      ...statusCondition
     },
     include: {
       metrics: {
