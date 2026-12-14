@@ -36,12 +36,21 @@ export function CompetitionValueDistribution() {
   const mappedEntries = Array.from(aggregates.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([metric, value]) => ({
-      percent: Math.round((value / total) * 100),
+      percent: total > 0 ? (value / total) * 100 : 0,
       metric,
       value,
     }));
 
   const labels = getLabels(metricType);
+
+  if (total <= 0) {
+    return (
+      <div className="flex w-full flex-col gap-3 rounded-lg border border-gray-500 bg-gray-800 p-3 shadow-md">
+        <span className="text-sm font-medium text-white">{labels.title}</span>
+        <span className="text-xs text-gray-200">No gains to show.</span>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex w-full flex-col gap-3 rounded-lg border border-gray-500 bg-gray-800 p-3 shadow-md">
@@ -82,7 +91,7 @@ export function CompetitionValueDistribution() {
                 <span className="shrink-0 text-xs font-medium tabular-nums text-white">
                   {formatNumber(e.value, true)}
                   <span className="ml-1.5 font-normal text-gray-200">
-                    ({((e.value / total) * 100).toFixed(1)}%
+                    ({e.percent.toFixed(1)}%
                     <span className="mx-1 text-base" style={{ color: METRIC_COLOR_MAP[e.metric] }}>
                       ●
                     </span>
