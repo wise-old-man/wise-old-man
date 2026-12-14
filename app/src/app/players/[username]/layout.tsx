@@ -55,6 +55,17 @@ export default async function PlayerLayout(props: PropsWithChildren<PageProps>) 
     return <Container>{children}</Container>;
   }
 
+  const isOptedOut = player.annotations?.some((a) => a.type === PlayerAnnotationType.OPT_OUT) ?? false;
+
+  if (isOptedOut) {
+    return (
+      <Container className="relative">
+        <PlayerAnnotationsAlert player={player} />
+        <h1 className="text-xl font-bold md:text-3xl">{player.displayName}</h1>
+      </Container>
+    );
+  }
+
   return (
     <Container className="relative">
       {player.status !== PlayerStatus.ACTIVE && (
