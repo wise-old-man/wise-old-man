@@ -1280,6 +1280,31 @@ describe('Group API', () => {
       expect(groupMembersRolesChangedEvent).not.toHaveBeenCalled();
     });
 
+    it('should clear banner image', async () => {
+      // Force this group to be a patron
+      await prisma.group.update({
+        where: {
+          id: globalData.testGroupOneLeader.id
+        },
+        data: {
+          patron: true,
+          bannerImage: 'https://img.wiseoldman.net/some_fake_banner_image.png'
+        }
+      });
+
+      const response = await api.put(`/groups/${globalData.testGroupOneLeader.id}`).send({
+        verificationCode: globalData.testGroupOneLeader.verificationCode,
+        bannerImage: ''
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.bannerImage).toBeNull();
+
+      expect(groupMembersLeftEvent).not.toHaveBeenCalled();
+      expect(groupMembersJoinedEvent).not.toHaveBeenCalled();
+      expect(groupMembersRolesChangedEvent).not.toHaveBeenCalled();
+    });
+
     it('should edit social links', async () => {
       // Force this group to be a patron
       await prisma.group.update({

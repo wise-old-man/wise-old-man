@@ -182,6 +182,17 @@ function ImagesSection(props: EditGroupFormProps & { verificationCode: string })
           high DPI displays). This is a smaller preview, but still maintains the same aspect ratio.
         </span>
         <BannerImageUpload bannerImage={bannerImage ?? undefined} onImageUploaded={setBannerImage} />
+        {bannerImage && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => setBannerImage("")}
+          >
+            Remove banner image
+          </Button>
+        )}
       </div>
       <div>
         <Label className="mb-2 block text-xs text-gray-200">
