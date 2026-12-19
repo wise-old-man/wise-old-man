@@ -17,7 +17,7 @@ import TabbedCodeBlock from '@site/src/components/TabbedCodeBlock/TabbedCodeBloc
 <Endpoint verb="GET" path="/groups" />
 <br />
 
-Searches for groups that match a partial name. Returns an array of [Group](/api/groups/group-type-definitions#object-group) objects.
+Searches for groups whose name or description matches a partial search term. Returns an array of [Group](/api/groups/group-type-definitions#object-group) objects.
 
 <br />
 
@@ -25,7 +25,7 @@ Searches for groups that match a partial name. Returns an array of [Group](/api/
 
 | Field  | Type    | Required | Description                                                 |
 | ------ | ------- | -------- | ----------------------------------------------------------- |
-| name   | string  | `false`  | The partial name for the group you're trying to search for. |
+| name   | string  | `false`  | The partial name or description text to search for.         |
 | limit  | integer | `false`  | The pagination limit. See [Pagination](/#pagination)        |
 | offset | integer | `false`  | The pagination offset. See [Pagination](/#pagination)       |
 

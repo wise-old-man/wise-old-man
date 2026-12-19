@@ -11,13 +11,17 @@ async function searchGroups(
     memberCount: number;
   }>
 > {
+  const trimmedName = name?.trim();
+
   const groups = await prisma.group.findMany({
-    where: {
-      name: {
-        contains: name ? name.trim() : name,
-        mode: 'insensitive'
-      }
-    },
+    where: trimmedName
+      ? {
+          OR: [
+            { name: { contains: trimmedName, mode: 'insensitive' } },
+            { description: { contains: trimmedName, mode: 'insensitive' } }
+          ]
+        }
+      : {},
     include: {
       _count: {
         select: {
