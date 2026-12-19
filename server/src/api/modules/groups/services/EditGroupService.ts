@@ -27,7 +27,7 @@ interface EditGroupPayload {
   clanChat?: string;
   homeworld?: number;
   description?: string;
-  bannerImage?: string;
+  bannerImage?: string | null;
   profileImage?: string;
   socialLinks?: {
     website?: string | null;
@@ -83,7 +83,7 @@ export async function editGroup(
     return errored({ code: 'GROUP_NOT_FOUND' });
   }
 
-  if ((payload.bannerImage || payload.profileImage) && !group.patron) {
+  if ((payload.bannerImage !== undefined || payload.profileImage) && !group.patron) {
     return errored({ code: 'GROUP_NOT_PATRON' });
   }
 
@@ -92,7 +92,9 @@ export async function editGroup(
   }
 
   if (
-    (payload.bannerImage !== undefined && !payload.bannerImage.startsWith(ALLOWED_IMAGE_PATH)) ||
+    (payload.bannerImage !== undefined &&
+      payload.bannerImage !== null &&
+      !payload.bannerImage.startsWith(ALLOWED_IMAGE_PATH)) ||
     (payload.profileImage !== undefined && !payload.profileImage.startsWith(ALLOWED_IMAGE_PATH))
   ) {
     return errored({ code: 'IMAGES_MUST_BE_INTERNALLY_HOSTED' });
@@ -113,7 +115,7 @@ export async function editGroup(
 
   const updatedGroupFields: PrismaTypes.GroupUpdateInput = {};
 
-  if (payload.bannerImage) {
+  if (payload.bannerImage !== undefined) {
     updatedGroupFields.bannerImage = payload.bannerImage;
   }
 
