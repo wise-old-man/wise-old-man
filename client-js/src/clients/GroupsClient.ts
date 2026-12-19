@@ -1,6 +1,7 @@
 import type {
   AchievementResponse,
   CompetitionResponse,
+  CompetitionStatus,
   CreateGroupPayload,
   EditGroupPayload,
   GenericCountMessageResponse,
@@ -129,8 +130,8 @@ export default class GroupsClient extends BaseAPIClient {
    * Fetches all of the groups's competitions
    * @returns A list of competitions.
    */
-  getGroupCompetitions(id: number, pagination?: PaginationOptions) {
-    return this.getRequest<CompetitionResponse[]>(`/groups/${id}/competitions`, { ...pagination });
+  getGroupCompetitions(id: number, filter?: PaginationOptions & { status?: CompetitionStatus }) {
+    return this.getRequest<CompetitionResponse[]>(`/groups/${id}/competitions`, { ...filter });
   }
 
   /**

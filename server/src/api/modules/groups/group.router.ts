@@ -2,7 +2,7 @@ import { isErrored } from '@attio/fetchable';
 import { Router } from 'express';
 import { z } from 'zod';
 import { logger } from '../../../services/logger.service';
-import { GroupRole, Metric, Period } from '../../../types';
+import { CompetitionStatus, GroupRole, Metric, Period } from '../../../types';
 import { assertNever } from '../../../utils/assert-never.util';
 import { BadRequestErrorZ, ForbiddenErrorZ, NotFoundErrorZ } from '../../errors';
 import {
@@ -472,12 +472,16 @@ router.get(
   validateRequest({
     params: z.object({
       id: idSchema
+    }),
+    query: z.object({
+      status: z.optional(z.nativeEnum(CompetitionStatus))
     })
   }),
   executeRequest(async (req, res) => {
     const { id } = req.params;
+    const { status } = req.query;
 
-    const result = await findGroupCompetitions(id);
+    const result = await findGroupCompetitions(id, status);
 
     if (isErrored(result)) {
       switch (result.error.code) {
