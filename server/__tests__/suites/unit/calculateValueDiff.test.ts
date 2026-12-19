@@ -125,6 +125,66 @@ describe('Util - Calculate Value Diff', () => {
     });
   });
 
+  it('should calculate a negative diff for last man standing scores', () => {
+    const startSnapshot = {
+      ...globalData.baseSnapshot,
+      last_man_standingScore: 4133
+    };
+
+    const endSnapshot = {
+      ...globalData.baseSnapshot,
+      last_man_standingScore: 4125
+    };
+
+    const diff = calculateValueDiff(Metric.LAST_MAN_STANDING, startSnapshot, endSnapshot);
+
+    expect(diff).toMatchObject({
+      start: 4133,
+      end: 4125,
+      gained: -8
+    });
+  });
+
+  it('should calculate a negative diff for pvp arena scores', () => {
+    const startSnapshot = {
+      ...globalData.baseSnapshot,
+      pvp_arenaScore: 1500
+    };
+
+    const endSnapshot = {
+      ...globalData.baseSnapshot,
+      pvp_arenaScore: 1450
+    };
+
+    const diff = calculateValueDiff(Metric.PVP_ARENA, startSnapshot, endSnapshot);
+
+    expect(diff).toMatchObject({
+      start: 1500,
+      end: 1450,
+      gained: -50
+    });
+  });
+
+  it('should not calculate a negative diff for last man standing when the end score is unranked', () => {
+    const startSnapshot = {
+      ...globalData.baseSnapshot,
+      last_man_standingScore: 4133
+    };
+
+    const endSnapshot = {
+      ...globalData.baseSnapshot,
+      last_man_standingScore: -1
+    };
+
+    const diff = calculateValueDiff(Metric.LAST_MAN_STANDING, startSnapshot, endSnapshot);
+
+    expect(diff).toMatchObject({
+      start: 4133,
+      end: -1,
+      gained: 0
+    });
+  });
+
   it('should calculate the diff for unranked->ranked (with minimum kc, and start kc below min)', () => {
     const startSnapshot = {
       ...globalData.baseSnapshot,

@@ -250,7 +250,8 @@ describe('Deltas API', () => {
       expect(dayCachedDeltas.find(c => c.metric === Metric.TZKAL_ZUK)?.value).toBe(1);
       expect(dayCachedDeltas.find(c => c.metric === Metric.BOUNTY_HUNTER_HUNTER)?.value).toBe(5);
       expect(dayCachedDeltas.find(c => c.metric === Metric.SOUL_WARS_ZEAL)?.value).toBe(203);
-      expect(dayCachedDeltas.find(c => c.metric === Metric.LAST_MAN_STANDING)).toBe(undefined); // LMS went DOWN from 500 to 450, we shouldn't show negative gains
+      // LMS went DOWN from 500 to 450; cached leaderboard deltas only store positive gains, so there is no entry
+      expect(dayCachedDeltas.find(c => c.metric === Metric.LAST_MAN_STANDING)).toBe(undefined);
 
       // gained less boss kc, expect ehb gains to be lesser
       expect(dayCachedDeltas.find(c => c.metric === Metric.EHB)?.value).toBeLessThan(
@@ -323,7 +324,7 @@ describe('Deltas API', () => {
       expect(monthNexGains.ehb.gained).toBeGreaterThan(0.1);
       expect(monthEhbGains.value.gained).toBe(monthNexGains.ehb.gained + monthZukGains.ehb.gained);
       expect(monthNexGains.kills).toMatchObject({ start: -1, end: 54, gained: 54 });
-      expect(monthLmsGains.score).toMatchObject({ start: 500, end: 450, gained: 0 });
+      expect(monthLmsGains.score).toMatchObject({ start: 500, end: 450, gained: -50 });
 
       const dayResponse = await api.get(`/players/psikoi/gained`).query({ period: 'day' });
 
