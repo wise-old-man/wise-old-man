@@ -115,6 +115,35 @@ describe('General API', () => {
       expect(response.body.message).toBe("Parameter 'developer' is undefined.");
     });
 
+    it('should create a key linked to a Discord ID', async () => {
+      const developerDiscordId = '123456789012345678';
+      const response = await api.post('/api-keys').send({
+        application: 'Linked application',
+        developer: 'linked-developer',
+        developerDiscordId,
+        adminPassword: process.env.SHARED_ADMIN_PASSWORD
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body.developerDiscordId).toBe(developerDiscordId);
+      expect(await prisma.apiKey.findUnique({ where: { id: response.body.id } })).toMatchObject({
+        developerDiscordId
+      });
+    });
+
+    it.each([123, '123abc'])(
+      'should reject an invalid Discord ID on creation (%p)',
+      async developerDiscordId => {
+        const response = await api.post('/api-keys').send({
+          application: 'Invalid application',
+          developer: 'invalid-developer',
+          developerDiscordId,
+          adminPassword: process.env.SHARED_ADMIN_PASSWORD
+        });
+        expect(response.status).toBe(400);
+      }
+    );
+
     it('should create API key', async () => {
       const response = await api.post(`/api-keys`).send({
         application: 'Some Website',
@@ -207,31 +236,33 @@ describe('General API', () => {
 
   describe('Revoke Discord developer API keys', () => {
     const developerDiscordId = '323456789012345678';
-    const endpoint = `/api-keys/developer-discord/${developerDiscordId}/revoke`;
+    const endpoint = '/api-keys/revoke';
 
     it('should require admin authentication', async () => {
-      const missing = await api.put(endpoint).send({});
+      const missing = await api.put(endpoint).send({ developerDiscordId });
       expect(missing.status).toBe(400);
       expect(missing.body.code).toBe('MISSING_ADMIN_PASSWORD');
 
-      const incorrect = await api.put(endpoint).send({ adminPassword: 'incorrect' });
+      const incorrect = await api.put(endpoint).send({ developerDiscordId, adminPassword: 'incorrect' });
       expect(incorrect.status).toBe(403);
       expect(incorrect.body.code).toBe('INCORRECT_ADMIN_PASSWORD');
     });
 
-    it.each(['username', '123abc', ' 123', '12.3', '-1'])(
-      'should reject malformed Discord ID %s',
+    it.each([undefined, null, '', 123, 'username', '123abc', ' 123', '12.3', '-1'])(
+      'should reject missing or invalid Discord ID %p',
       async id => {
         const response = await api
-          .put(`/api-keys/developer-discord/${encodeURIComponent(id)}/revoke`)
-          .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
+          .put(endpoint)
+          .send({ developerDiscordId: id, adminPassword: process.env.SHARED_ADMIN_PASSWORD });
         expect(response.status).toBe(400);
         expect(response.body.code).toBe('VALIDATION_ERROR');
       }
     );
 
     it('should return zero when no keys match', async () => {
-      const response = await api.put(endpoint).send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
+      const response = await api
+        .put(endpoint)
+        .send({ developerDiscordId, adminPassword: process.env.SHARED_ADMIN_PASSWORD });
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ revokedCount: 0 });
     });
@@ -260,7 +291,7 @@ describe('General API', () => {
         const response = await api.put(endpoint).send({
           adminPassword: process.env.SHARED_ADMIN_PASSWORD,
           active: true,
-          developerDiscordId: '423456789012345678'
+          developerDiscordId
         });
         expect(response.status).toBe(200);
         expect(response.body).toEqual({ revokedCount });
@@ -292,23 +323,50 @@ describe('General API', () => {
   });
 
   describe('Update developer API keys', () => {
-    const endpoint = '/api-keys/developer/kaithorpe';
+    const endpoint = '/api-keys/developer';
     const developerDiscordId = '123456789012345678';
 
     it('should require admin authentication', async () => {
-      const missing = await api.put(endpoint).send({ developerDiscordId });
+      const missing = await api.put(endpoint).send({ developer: 'kaithorpe', developerDiscordId });
       expect(missing.status).toBe(400);
       expect(missing.body.code).toBe('MISSING_ADMIN_PASSWORD');
 
-      const incorrect = await api.put(endpoint).send({ developerDiscordId, adminPassword: 'incorrect' });
+      const incorrect = await api
+        .put(endpoint)
+        .send({ developer: 'kaithorpe', developerDiscordId, adminPassword: 'incorrect' });
       expect(incorrect.status).toBe(403);
       expect(incorrect.body.code).toBe('INCORRECT_ADMIN_PASSWORD');
+    });
+
+    it.each([undefined, null, ''])('should reject a missing or empty developer (%p)', async developer => {
+      const response = await api.put(endpoint).send({
+        adminPassword: process.env.SHARED_ADMIN_PASSWORD,
+        developer,
+        developerDiscordId
+      });
+      expect(response.status).toBe(400);
+    });
+
+    it('should link a developer named revoke without revoking the key', async () => {
+      const key = await prisma.apiKey.create({ data: { developer: 'revoke', application: 'Route test' } });
+      const response = await api.put(endpoint).send({
+        adminPassword: process.env.SHARED_ADMIN_PASSWORD,
+        developer: 'revoke',
+        developerDiscordId
+      });
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ updatedCount: 1 });
+      expect(await prisma.apiKey.findUnique({ where: { id: key.id } })).toMatchObject({
+        active: true,
+        developerDiscordId
+      });
     });
 
     it.each([undefined, null, '', 'username', 123, '123abc', ' 123', '12.3'])(
       'should reject invalid Discord ID %p',
       async invalidId => {
         const response = await api.put(endpoint).send({
+          developer: 'kaithorpe',
           adminPassword: process.env.SHARED_ADMIN_PASSWORD,
           developerDiscordId: invalidId
         });
@@ -319,7 +377,8 @@ describe('General API', () => {
     it.each(['123', developerDiscordId, '1234567890123456789012345'])(
       'should accept digit strings of any length and return 404 when no keys match (%s)',
       async validId => {
-        const response = await api.put('/api-keys/developer/nonexistent-developer').send({
+        const response = await api.put(endpoint).send({
+          developer: 'nonexistent-developer',
           adminPassword: process.env.SHARED_ADMIN_PASSWORD,
           developerDiscordId: validId
         });
@@ -340,6 +399,7 @@ describe('General API', () => {
 
       for (let attempt = 0; attempt < 2; attempt++) {
         const response = await api.put(endpoint).send({
+          developer: 'kaithorpe',
           adminPassword: process.env.SHARED_ADMIN_PASSWORD,
           developerDiscordId,
           active: false,
@@ -361,17 +421,17 @@ describe('General API', () => {
     it.each([{}, { active: false }, { createdAt: '' }, { createdAt: 'invalid-date' }, { createdAt: 123 }])(
       'should reject missing or invalid update fields %p',
       async fields => {
-        const response = await api.put(endpoint).send({
-          adminPassword: process.env.SHARED_ADMIN_PASSWORD,
-          ...fields
-        });
+        const response = await api
+          .put(endpoint)
+          .send({ developer: 'kaithorpe', adminPassword: process.env.SHARED_ADMIN_PASSWORD, ...fields });
         expect(response.status).toBe(400);
         expect(response.body.code).toBe('VALIDATION_ERROR');
       }
     );
 
     it('should return 404 for a creation date update with no matching developer', async () => {
-      const response = await api.put('/api-keys/developer/nonexistent-developer').send({
+      const response = await api.put(endpoint).send({
+        developer: 'nonexistent-developer',
         adminPassword: process.env.SHARED_ADMIN_PASSWORD,
         createdAt: '2025-01-02T03:04:05.000Z'
       });
@@ -399,7 +459,8 @@ describe('General API', () => {
         { createdAt: '2025-02-03T04:05:06.000Z', developerDiscordId: '456' },
         { createdAt: null }
       ]) {
-        const response = await api.put(`/api-keys/developer/${developer}`).send({
+        const response = await api.put(endpoint).send({
+          developer,
           adminPassword: process.env.SHARED_ADMIN_PASSWORD,
           ...fields,
           active: false,

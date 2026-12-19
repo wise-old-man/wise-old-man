@@ -16,6 +16,7 @@ import { revokeDiscordDeveloperAPIKeys } from './services/RevokeDiscordDeveloper
 import { updateDeveloperAPIKeys } from './services/UpdateDeveloperAPIKeysService';
 
 const router = Router();
+const developerDiscordIdSchema = z.string().regex(/^\d+$/);
 
 router.post(
   '/api-keys',
@@ -23,12 +24,13 @@ router.post(
   validateRequest({
     body: z.object({
       application: z.string(),
-      developer: z.string()
+      developer: z.string(),
+      developerDiscordId: developerDiscordIdSchema.optional()
     })
   }),
   executeRequest(async (req, res) => {
-    const { application, developer } = req.body;
-    const key = await createAPIKey(application, developer);
+    const { application, developer, developerDiscordId } = req.body;
+    const key = await createAPIKey(application, developer, developerDiscordId);
 
     res.status(201).json(key);
   })
@@ -61,15 +63,15 @@ router.put(
 );
 
 router.put(
-  '/api-keys/developer-discord/:developerDiscordId/revoke',
+  '/api-keys/revoke',
   checkAdminPermission,
   validateRequest({
-    params: z.object({
-      developerDiscordId: z.string().regex(/^\d+$/)
+    body: z.object({
+      developerDiscordId: developerDiscordIdSchema
     })
   }),
   executeRequest(async (req, res) => {
-    const result = await revokeDiscordDeveloperAPIKeys(req.params.developerDiscordId);
+    const result = await revokeDiscordDeveloperAPIKeys(req.body.developerDiscordId);
     res.status(200).json(result);
   })
 );
@@ -82,7 +84,7 @@ router.get(
       .object({
         developer: z.optional(z.string().min(1)),
         application: z.optional(z.string().min(1)),
-        developerDiscordId: z.optional(z.string().regex(/^\d+$/)),
+        developerDiscordId: developerDiscordIdSchema.optional(),
         createdAfter: z.optional(getDateSchema('createdAfter')),
         createdBefore: z.optional(getDateSchema('createdBefore')),
         hasCreatedAt: z.optional(z.enum(['true', 'false'])),
@@ -128,15 +130,13 @@ router.get(
 );
 
 router.put(
-  '/api-keys/developer/:developer',
+  '/api-keys/developer',
   checkAdminPermission,
   validateRequest({
-    params: z.object({
-      developer: z.string().min(1)
-    }),
     body: z
       .object({
-        developerDiscordId: z.optional(z.string().regex(/^\d+$/)),
+        developer: z.string().min(1),
+        developerDiscordId: developerDiscordIdSchema.optional(),
         createdAt: z.optional(getDateSchema('createdAt').nullable())
       })
       .refine(body => body.developerDiscordId !== undefined || body.createdAt !== undefined, {
@@ -144,8 +144,8 @@ router.put(
       })
   }),
   executeRequest(async (req, res) => {
-    const { developerDiscordId, createdAt } = req.body;
-    const result = await updateDeveloperAPIKeys(req.params.developer, { developerDiscordId, createdAt });
+    const { developer, developerDiscordId, createdAt } = req.body;
+    const result = await updateDeveloperAPIKeys(developer, { developerDiscordId, createdAt });
 
     if (result.updatedCount === 0) {
       throw new NotFoundErrorZ({ code: 'API_KEY_NOT_FOUND' });
