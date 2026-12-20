@@ -201,7 +201,7 @@ describe('Records API', () => {
       const firstResponse = await api.get(`/players/unknown_username/records`);
 
       expect(firstResponse.status).toBe(404);
-      expect(firstResponse.body.message).toBe('Player not found.');
+      expect(firstResponse.body.code).toBe('PLAYER_NOT_FOUND');
     });
 
     it('should not fetch records (invalid period)', async () => {

@@ -5,16 +5,16 @@ import { Competition } from '../../../../types';
 export async function deleteCompetition(
   id: number
 ): AsyncResult<Competition, { code: 'COMPETITION_NOT_FOUND' } | { code: 'FAILED_TO_DELETE_COMPETITION' }> {
-  const updateResult = await fromPromise(
+  const deleteResult = await fromPromise(
     prisma.competition.delete({
       where: { id }
     })
   );
 
-  if (isErrored(updateResult)) {
+  if (isErrored(deleteResult)) {
     if (
-      updateResult.error instanceof PrismaTypes.PrismaClientKnownRequestError &&
-      updateResult.error.code === 'P2025'
+      deleteResult.error instanceof PrismaTypes.PrismaClientKnownRequestError &&
+      deleteResult.error.code === 'P2025'
     ) {
       return errored({ code: 'COMPETITION_NOT_FOUND' });
     }
@@ -22,5 +22,5 @@ export async function deleteCompetition(
     return errored({ code: 'FAILED_TO_DELETE_COMPETITION' });
   }
 
-  return complete(updateResult.value);
+  return complete(deleteResult.value);
 }

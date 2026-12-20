@@ -1,3 +1,4 @@
+import { AsyncResult, complete, errored } from '@attio/fetchable';
 import prisma, { PrismaTypes } from '../../../../prisma';
 import { logger } from '../../../../services/logger.service';
 import {
@@ -15,22 +16,27 @@ import {
 } from '../../../../types';
 import { prepareDecimalValue } from '../../../../utils/prepare-decimal-value.util';
 import { PeriodProps } from '../../../../utils/shared';
-import { BadRequestError, NotFoundError, ServerError } from '../../../errors';
+import { ServerError } from '../../../errors';
 import { eventEmitter, EventType } from '../../../events';
 import * as playerUtils from '../../players/player.utils';
 import { archivePlayer } from '../../players/services/ArchivePlayerService';
 
-async function approveNameChange(id: number): Promise<NameChange> {
+async function approveNameChange(
+  id: number
+): AsyncResult<
+  NameChange,
+  { code: 'NAME_CHANGE_NOT_FOUND' } | { code: 'PLAYER_NOT_FOUND' } | { code: 'NAME_CHANGE_NOT_PENDING' }
+> {
   const nameChange = await prisma.nameChange.findFirst({
     where: { id }
   });
 
-  if (!nameChange) {
-    throw new NotFoundError('Name change id was not found.');
+  if (nameChange === null) {
+    return errored({ code: 'NAME_CHANGE_NOT_FOUND' });
   }
 
   if (nameChange.status !== NameChangeStatus.PENDING) {
-    throw new BadRequestError('Name change status must be PENDING');
+    return errored({ code: 'NAME_CHANGE_NOT_PENDING' });
   }
 
   const oldPlayer = await prisma.player.findFirst({
@@ -41,8 +47,8 @@ async function approveNameChange(id: number): Promise<NameChange> {
     where: { username: playerUtils.standardizeUsername(nameChange.newName) }
   });
 
-  if (!oldPlayer) {
-    throw new ServerError('Old Player cannot be found in the database anymore.');
+  if (oldPlayer === null) {
+    return errored({ code: 'PLAYER_NOT_FOUND' });
   }
 
   if (newPlayer && newPlayer.id !== oldPlayer.id) {
@@ -50,6 +56,7 @@ async function approveNameChange(id: number): Promise<NameChange> {
     await archivePlayer(newPlayer, false);
   }
 
+  // TODO: !!
   // Attempt to transfer data between both accounts
   const updatedPlayer = await transferPlayerData(oldPlayer, newPlayer, nameChange.newName).catch(e => {
     logger.error('Failed to transfer name change data.', e);
@@ -123,7 +130,7 @@ async function approveNameChange(id: number): Promise<NameChange> {
     }
   }
 
-  return updatedNameChange as NameChange;
+  return complete(updatedNameChange as NameChange);
 }
 
 async function transferPlayerData(

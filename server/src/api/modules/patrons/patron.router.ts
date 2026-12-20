@@ -1,9 +1,12 @@
-import { z } from 'zod';
+import { isErrored } from '@attio/fetchable';
 import { Router } from 'express';
+import { z } from 'zod';
+import { assertNever } from '../../../utils/assert-never.util';
+import { BadRequestErrorZ, ForbiddenErrorZ, NotFoundErrorZ } from '../../errors';
+import { checkAdminPermission } from '../../util/middlewares';
 import { executeRequest, validateRequest } from '../../util/routing';
 import { idSchema } from '../../util/validation';
 import { claimPatreonBenefits } from './services/ClaimPatreonBenefitsService';
-import { checkAdminPermission } from '../../util/middlewares';
 
 const router = Router();
 
@@ -25,7 +28,22 @@ router.put(
 
     const result = await claimPatreonBenefits(discordId, username, groupId);
 
-    res.status(200).json(result);
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+        case 'GROUP_NOT_FOUND':
+        case 'PATRON_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'INSUFFICIENT_PATRON_TIER':
+          throw new ForbiddenErrorZ(result.error);
+        case 'NO_USERNAME_OR_GROUP_ID_PROVIDED':
+          throw new BadRequestErrorZ(result.error);
+        default:
+          assertNever(result.error);
+      }
+    }
+
+    res.status(200).json(result.value);
   })
 );
 

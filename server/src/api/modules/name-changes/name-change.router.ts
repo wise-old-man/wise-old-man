@@ -3,7 +3,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { logger } from '../../../services/logger.service';
 import { NameChangeStatus } from '../../../types';
-import { NotFoundErrorZ, ServiceUnavailableError } from '../../errors';
+import { assertNever } from '../../../utils/assert-never.util';
+import { BadRequestErrorZ, NotFoundErrorZ, ServiceUnavailableError } from '../../errors';
 import { formatNameChangeResponse } from '../../responses';
 import { checkAdminPermission } from '../../util/middlewares';
 import { getRequestIpHash } from '../../util/request';
@@ -122,7 +123,20 @@ router.post(
     const { id } = req.params;
 
     const result = await approveNameChange(id);
-    const response = formatNameChangeResponse(result);
+
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+        case 'NAME_CHANGE_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'NAME_CHANGE_NOT_PENDING':
+          throw new BadRequestErrorZ(result.error);
+        default:
+          assertNever(result.error);
+      }
+    }
+
+    const response = formatNameChangeResponse(result.value);
 
     res.status(200).json(response);
   })

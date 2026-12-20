@@ -1,23 +1,29 @@
+import { AsyncResult, complete, errored, fromPromise, isErrored } from '@attio/fetchable';
 import prisma, { PrismaTypes } from '../../../../prisma';
 import { Player } from '../../../../types';
-import { NotFoundError, ServerError } from '../../../errors';
 import { standardizeUsername } from '../player.utils';
 
-async function deletePlayer(username: string): Promise<Player> {
-  try {
-    const deletedPlayer = await prisma.player.delete({
-      where: { username: standardizeUsername(username) }
-    });
+export async function deletePlayer(
+  username: string
+): AsyncResult<Player, { code: 'PLAYER_NOT_FOUND' } | { code: 'FAILED_TO_DELETE_PLAYER' }> {
+  const deleteResult = await fromPromise(
+    prisma.player.delete({
+      where: {
+        username: standardizeUsername(username)
+      }
+    })
+  );
 
-    return deletedPlayer;
-  } catch (error) {
-    if (error instanceof PrismaTypes.PrismaClientKnownRequestError && error.code === 'P2025') {
-      // Failed to find player with that username
-      throw new NotFoundError('Player not found.');
+  if (isErrored(deleteResult)) {
+    if (
+      deleteResult.error instanceof PrismaTypes.PrismaClientKnownRequestError &&
+      deleteResult.error.code === 'P2025'
+    ) {
+      return errored({ code: 'PLAYER_NOT_FOUND' });
     }
 
-    throw new ServerError('Failed to delete player.');
+    return errored({ code: 'FAILED_TO_DELETE_PLAYER' });
   }
-}
 
-export { deletePlayer };
+  return complete(deleteResult.value);
+}

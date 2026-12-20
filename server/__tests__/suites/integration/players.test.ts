@@ -1171,7 +1171,7 @@ describe('Player API', () => {
         .send({ country: 'PT', adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(404);
-      expect(response.body.message).toBe('Player not found.');
+      expect(response.body.code).toBe('PLAYER_NOT_FOUND');
     });
 
     it('should not update player country (invalid country code)', async () => {
@@ -1180,7 +1180,7 @@ describe('Player API', () => {
         .send({ country: 'XX', adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toMatch('Invalid country.');
+      expect(response.body.code).toBe('INVALID_COUNTRY');
     });
 
     it('should not update player country (invalid country name)', async () => {
@@ -1189,7 +1189,7 @@ describe('Player API', () => {
         .send({ country: 'Made up', adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toMatch('Invalid country.');
+      expect(response.body.code).toBe('INVALID_COUNTRY');
     });
 
     it('should update player country', async () => {
@@ -1549,7 +1549,7 @@ describe('Player API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(404);
-      expect(response.body.message).toBe('Player not found.');
+      expect(response.body.code).toBe('PLAYER_NOT_FOUND');
     });
 
     it('should delete player', async () => {
@@ -2331,7 +2331,7 @@ describe('Player API', () => {
       const response = await api.get(`/players/alexsuperfly/archives`);
 
       expect(response.status).toBe(404);
-      expect(response.body.message).toMatch('Player not found.');
+      expect(response.body.code).toBe('PLAYER_NOT_FOUND');
     });
 
     it('should fetch archives', async () => {

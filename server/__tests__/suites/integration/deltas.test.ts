@@ -269,32 +269,42 @@ describe('Deltas API', () => {
 
   describe('2 - Fetch Player Deltas', () => {
     it('should not fetch (player not found)', async () => {
-      await expect(findPlayerDeltas('woaaaaaah', 'week')).rejects.toThrow('Player not found.');
+      const result = await findPlayerDeltas('woaaaaaah', 'week');
+
+      assertErrored(result);
+      expect(result.error.code).toBe('PLAYER_NOT_FOUND');
     });
 
     it('should not fetch (no snapshots found with player id)', async () => {
       // Create a brand new account, with no snapshots
-      const testPlayer = await prisma.player.create({ data: { username: 'test', displayName: 'Test' } });
+      const testPlayer = await prisma.player.create({
+        data: {
+          username: 'test',
+          displayName: 'Test'
+        }
+      });
 
       const result = await findPlayerDeltas(testPlayer.username, 'week');
 
+      assertComplete(result);
+
       // If there are no snapshots found for the given period, it'll return an empty diff
-      expect(result.startsAt).toBe(null);
-      expect(result.endsAt).toBe(null);
+      expect(result.value.startsAt).toBe(null);
+      expect(result.value.endsAt).toBe(null);
     });
 
     it('should not fetch (invalid period)', async () => {
       const response = await api.get(`/players/psikoi/gained`).query({ period: 'decade' });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe('Invalid period: decade.');
+      expect(response.body.code).toBe('INVALID_PERIOD');
     });
 
     it('should not fetch (invalid period and dates)', async () => {
       const response = await api.get(`/players/psikoi/gained`);
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe('Invalid period and start/end dates.');
+      expect(response.body.code).toBe('INVALID_DATE_RANGE');
     });
 
     it('should fetch (common periods + map formatting)', async () => {
@@ -345,7 +355,7 @@ describe('Deltas API', () => {
       });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe('Min date must be before the max date.');
+      expect(response.body.code).toBe('INVALID_DATE_RANGE');
     });
   });
 

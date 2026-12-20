@@ -665,7 +665,7 @@ describe('Names API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(404);
-      expect(response.body.message).toBe('Name change id was not found.');
+      expect(response.body.code).toBe('NAME_CHANGE_NOT_FOUND');
 
       expect(playerNameChangedEvent).not.toHaveBeenCalled();
     });
@@ -676,7 +676,7 @@ describe('Names API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe('Name change status must be PENDING');
+      expect(response.body.code).toBe('NAME_CHANGE_NOT_PENDING');
 
       expect(playerNameChangedEvent).not.toHaveBeenCalled();
     });

@@ -1,11 +1,15 @@
+import { AsyncResult, complete, errored } from '@attio/fetchable';
 import prisma from '../../../../prisma';
 import { Player, PlayerArchive } from '../../../../types';
-import { NotFoundError } from '../../../errors';
 import { standardizeUsername } from '../player.utils';
 
-async function findPlayerArchives(
-  username: string
-): Promise<Array<{ archive: PlayerArchive; player: Player }>> {
+export async function findPlayerArchives(username: string): AsyncResult<
+  Array<{
+    archive: PlayerArchive;
+    player: Player;
+  }>,
+  { code: 'PLAYER_NOT_FOUND' }
+> {
   const archives = await prisma.playerArchive.findMany({
     where: {
       previousUsername: standardizeUsername(username),
@@ -24,12 +28,15 @@ async function findPlayerArchives(
       }
     });
 
-    if (!player) {
-      throw new NotFoundError('Player not found.');
+    if (player === null) {
+      return errored({ code: 'PLAYER_NOT_FOUND' });
     }
   }
 
-  return archives.map(({ player, ...archive }) => ({ archive, player }));
+  return complete(
+    archives.map(({ player, ...archive }) => ({
+      archive,
+      player
+    }))
+  );
 }
-
-export { findPlayerArchives };

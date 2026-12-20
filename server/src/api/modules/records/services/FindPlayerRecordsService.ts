@@ -1,9 +1,13 @@
+import { AsyncResult, complete, errored } from '@attio/fetchable';
 import prisma, { PrismaTypes } from '../../../../prisma';
 import { Metric, Period, Record } from '../../../../types';
-import { NotFoundError } from '../../../errors';
 import { standardizeUsername } from '../../players/player.utils';
 
-async function findPlayerRecords(username: string, period?: Period, metric?: Metric): Promise<Record[]> {
+export async function findPlayerRecords(
+  username: string,
+  period?: Period,
+  metric?: Metric
+): AsyncResult<Record[], { code: 'PLAYER_NOT_FOUND' }> {
   const query: PrismaTypes.RecordWhereInput = {
     player: {
       username: standardizeUsername(username)
@@ -23,12 +27,10 @@ async function findPlayerRecords(username: string, period?: Period, metric?: Met
       where: { username: standardizeUsername(username) }
     });
 
-    if (!player) {
-      throw new NotFoundError('Player not found.');
+    if (player === null) {
+      return errored({ code: 'PLAYER_NOT_FOUND' });
     }
   }
 
-  return records;
+  return complete(records);
 }
-
-export { findPlayerRecords };
