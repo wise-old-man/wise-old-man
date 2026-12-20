@@ -7,7 +7,8 @@ import {
   Metric,
   Participation,
   Player,
-  Snapshot
+  Snapshot,
+  WeightedMetric
 } from '../../../../types';
 import { MetricDelta } from '../../../../types/metric-delta.type';
 import { calculateCompetitionDelta } from '../../../../utils/calculate-competition-delta.util';
@@ -90,10 +91,22 @@ export async function fetchCompetitionDetails({
     return errored({ code: 'INVALID_DATE_RANGE' });
   }
 
-  const selectedMetrics = metrics ?? competition.metrics.map(m => m.metric);
+  const competitionMetrics = competition.metrics.map(m => ({
+    metric: m.metric,
+    weight: m.weight
+  }));
+  const selectedMetrics =
+    metrics?.map(metric => ({
+      metric,
+      weight: competitionMetrics.find(m => m.metric === metric)?.weight ?? 1
+    })) ?? competitionMetrics;
 
   const participants = calculateParticipantDeltas(
-    await fetchParticipantData(competition, selectedMetrics, filter),
+    await fetchParticipantData(
+      competition,
+      selectedMetrics.map(m => m.metric),
+      filter
+    ),
     selectedMetrics
   );
 
@@ -184,21 +197,27 @@ async function fetchParticipantData(
     }
   }
 
+  const startSnapshotPlayerIds = participants
+    .filter(p => !useCachedStartSnapshots || !p.startSnapshot)
+    .map(p => p.playerId);
+  const endSnapshotPlayerIds = participants
+    .filter(p => !useCachedEndSnapshots || !p.endSnapshot)
+    .map(p => p.playerId);
+
   const snapshotFields = getRequiredSnapshotFields(metrics);
-  const playerIds = participants.map(p => p.playerId);
 
   const [startSnapshots, endSnapshots] = await Promise.all([
-    useCachedStartSnapshots
+    startSnapshotPlayerIds.length === 0
       ? []
-      : findGroupSnapshots(playerIds, {
+      : findGroupSnapshots(startSnapshotPlayerIds, {
           pick: 'first',
           select: snapshotFields,
           minDate: rangeStart,
           maxDate: rangeEnd
         }),
-    useCachedEndSnapshots
+    endSnapshotPlayerIds.length === 0
       ? []
-      : findGroupSnapshots(playerIds, {
+      : findGroupSnapshots(endSnapshotPlayerIds, {
           pick: 'last',
           select: snapshotFields,
           minDate: rangeStart,
@@ -241,7 +260,7 @@ function calculateParticipantDeltas(
       endSnapshot: Snapshot | null;
     }
   >,
-  metrics: Metric[]
+  metrics: WeightedMetric[]
 ) {
   const includeTotalDeltas = metrics.length > 1;
 
@@ -249,7 +268,10 @@ function calculateParticipantDeltas(
     const { player, startSnapshot, endSnapshot, ...participation } = p;
 
     if (!startSnapshot || !endSnapshot) {
-      const emptyDeltas = [...(includeTotalDeltas ? ['total' as const] : []), ...metrics].map(metric => ({
+      const emptyDeltas = [
+        ...(includeTotalDeltas ? ['total' as const] : []),
+        ...metrics.map(m => m.metric)
+      ].map(metric => ({
         metric,
         values: { gained: 0, start: -1, end: -1 },
         levels: { gained: 0, start: -1, end: -1 }
@@ -285,16 +307,16 @@ function calculateParticipantDeltas(
     }
 
     // Calculate deltas for each metric separately
-    for (const metric of metrics) {
+    for (const weightedMetric of metrics) {
       const { valuesDiff, levelsDiff } = calculateCompetitionDelta(
-        [metric],
+        [weightedMetric],
         player,
         startSnapshot,
         endSnapshot
       );
 
       deltas.push({
-        metric,
+        metric: weightedMetric.metric,
         values: valuesDiff,
         levels: levelsDiff
       });

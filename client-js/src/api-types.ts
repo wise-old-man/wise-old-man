@@ -5,6 +5,7 @@ export {
   AchievementResponse,
   CompetitionDetailsResponse,
   CompetitionResponse,
+  CompetitionTopHistoryResponse,
   GroupDetailsResponse,
   GroupHiscoresEntryResponse,
   GroupResponse,
@@ -68,6 +69,11 @@ export type EditGroupPayload = Partial<CreateGroupPayload> & {
   roleOrders?: Array<{ role: GroupRole; index: number }>;
 };
 
+export interface WeightedMetric {
+  weight: number;
+  metric: Metric;
+}
+
 export type CreateCompetitionPayload = {
   title: string;
   startsAt: Date;
@@ -91,7 +97,7 @@ export type CreateCompetitionPayload = {
         metric: Metric;
       }
     | {
-        metrics: Metric[];
+        metrics: WeightedMetric[];
       }
   );
 
@@ -102,7 +108,7 @@ export type EditCompetitionPayload = {
    * future version. When both are provided, `metrics` takes precedence. Equivalent to `metrics[0]`.
    */
   metric?: Metric;
-  metrics?: Metric[];
+  metrics?: WeightedMetric[];
   startsAt?: Date;
   endsAt?: Date;
   participants?: string[];

@@ -186,7 +186,10 @@ export async function findPlayerParticipationsStandings(
       levels: { gained: 0, start: -1, end: -1 }
     };
 
-    const metrics = playerParticipation.competition.metrics.map(m => m.metric);
+    const metrics = playerParticipation.competition.metrics.map(m => ({
+      metric: m.metric,
+      weight: m.weight
+    }));
 
     /**
      * Calculate each player's progress in the competition.

@@ -2,6 +2,7 @@ export * from './achievement-progress.response';
 export * from './achievement.response';
 export * from './competition-details.response';
 export * from './competition.response';
+export * from './competition-top-history.response';
 export * from './flagged-player-review-context.response';
 export * from './group-details.response';
 export * from './group-hiscores-entry.response';
