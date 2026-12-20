@@ -1,22 +1,29 @@
+import { AsyncResult, complete, errored } from '@attio/fetchable';
 import prisma, { PrismaTypes } from '../../../../prisma';
 import { Metric, Period, Snapshot } from '../../../../types';
 import { getMetricRankKey } from '../../../../utils/get-metric-rank-key.util';
 import { getMetricValueKey } from '../../../../utils/get-metric-value-key.util';
 import { parsePeriodExpression } from '../../../../utils/shared/parse-period-expression.util';
-import { BadRequestError, NotFoundError } from '../../../errors';
 import { standardizeUsername } from '../../players/player.utils';
 
-type Datapoint = { value: number; rank: number; date: Date };
+type Datapoint = {
+  value: number;
+  rank: number;
+  date: Date;
+};
 
-async function findPlayerSnapshotTimeline(
+export async function findPlayerSnapshotTimeline(
   username: string,
   metric: Metric,
   period?: Period | string,
   minDate?: Date,
   maxDate?: Date
-): Promise<Array<Datapoint>> {
+): AsyncResult<
+  Array<Datapoint>,
+  { code: 'PLAYER_NOT_FOUND' } | { code: 'INVALID_DATE_RANGE' } | { code: 'INVALID_PERIOD' }
+> {
   if (minDate && maxDate && minDate >= maxDate) {
-    throw new BadRequestError('Min date must be before the max date.');
+    return errored({ code: 'INVALID_DATE_RANGE' });
   }
 
   const player = await prisma.player.findFirst({
@@ -25,8 +32,8 @@ async function findPlayerSnapshotTimeline(
     }
   });
 
-  if (!player) {
-    throw new NotFoundError('Player not found.');
+  if (player === null) {
+    return errored({ code: 'PLAYER_NOT_FOUND' });
   }
 
   const dateQuery: PrismaTypes.SnapshotWhereInput = {};
@@ -40,7 +47,7 @@ async function findPlayerSnapshotTimeline(
     const parsedPeriod = parsePeriodExpression(period);
 
     if (!parsedPeriod) {
-      throw new BadRequestError(`Invalid period: ${period}.`);
+      return errored({ code: 'INVALID_PERIOD' as const });
     }
 
     dateQuery.createdAt = {
@@ -70,7 +77,5 @@ async function findPlayerSnapshotTimeline(
     };
   });
 
-  return history;
+  return complete(history);
 }
-
-export { findPlayerSnapshotTimeline };

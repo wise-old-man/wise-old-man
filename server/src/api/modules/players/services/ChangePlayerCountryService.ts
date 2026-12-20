@@ -1,35 +1,48 @@
-import prisma from '../../../../prisma';
+import { AsyncResult, complete, errored, fromPromise, isErrored } from '@attio/fetchable';
+import prisma, { PrismaTypes } from '../../../../prisma';
 import { Country, Player } from '../../../../types';
 import { findCountry } from '../../../../utils/shared';
-import { BadRequestError, NotFoundError, ServerError } from '../../../errors';
 import { standardizeUsername } from '../player.utils';
 
-async function changePlayerCountry(username: string, country: string | null): Promise<Player> {
+export async function changePlayerCountry(
+  username: string,
+  country: string | null
+): AsyncResult<
+  Player,
+  { code: 'PLAYER_NOT_FOUND' } | { code: 'INVALID_COUNTRY' } | { code: 'FAILED_TO_UPDATE_PLAYER' }
+> {
   const countryObject = country ? findCountry(country) : null;
   const countryCode = countryObject?.code;
 
   if (countryObject !== null && !countryCode) {
-    throw new BadRequestError(
-      `Invalid country. You must either supply a valid code or name, according to the ISO 3166-1 standard. \
-      Please see: https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2`
-    );
+    return errored({ code: 'INVALID_COUNTRY' });
   }
 
   if (countryCode && !(countryCode in Country)) {
-    throw new ServerError(`Failed to validate country code: ${country}:${countryCode}`);
+    return errored({ code: 'INVALID_COUNTRY' });
   }
 
-  try {
-    const updatedPlayer = await prisma.player.update({
-      data: { country: countryCode ? countryCode : null },
-      where: { username: standardizeUsername(username) }
-    });
+  const updateResult = await fromPromise(
+    prisma.player.update({
+      data: {
+        country: countryCode ? countryCode : null
+      },
+      where: {
+        username: standardizeUsername(username)
+      }
+    })
+  );
 
-    return updatedPlayer;
-  } catch (_error) {
-    // Failed to find player with that username or id
-    throw new NotFoundError('Player not found.');
+  if (isErrored(updateResult)) {
+    if (
+      updateResult.error instanceof PrismaTypes.PrismaClientKnownRequestError &&
+      updateResult.error.code === 'P2025'
+    ) {
+      return errored({ code: 'PLAYER_NOT_FOUND' });
+    }
+
+    return errored({ code: 'FAILED_TO_UPDATE_PLAYER' });
   }
+
+  return complete(updateResult.value);
 }
-
-export { changePlayerCountry };

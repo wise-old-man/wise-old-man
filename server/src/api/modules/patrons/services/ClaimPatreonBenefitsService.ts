@@ -1,28 +1,35 @@
+import { AsyncResult, complete, errored } from '@attio/fetchable';
 import { jobManager, JobType } from '../../../../jobs';
 import prisma from '../../../../prisma';
 import { Patron } from '../../../../types';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../../errors';
 import { standardizeUsername } from '../../players/player.utils';
 
-async function claimPatreonBenefits(
+export async function claimPatreonBenefits(
   discordId: string,
   username: string | undefined,
   groupId: number | undefined
-): Promise<Patron> {
+): AsyncResult<
+  Patron,
+  | { code: 'NO_USERNAME_OR_GROUP_ID_PROVIDED' }
+  | { code: 'PATRON_NOT_FOUND' }
+  | { code: 'GROUP_NOT_FOUND' }
+  | { code: 'PLAYER_NOT_FOUND' }
+  | { code: 'INSUFFICIENT_PATRON_TIER' }
+> {
   if (!username && !groupId) {
-    throw new BadRequestError('Username and/or groupId must be provided.');
+    return errored({ code: 'NO_USERNAME_OR_GROUP_ID_PROVIDED' });
   }
 
   const patronage = await prisma.patron.findFirst({
     where: { discordId }
   });
 
-  if (!patronage) {
-    throw new NotFoundError('No patronage found for this discordId.');
+  if (patronage === null) {
+    return errored({ code: 'PATRON_NOT_FOUND' });
   }
 
   if (patronage.tier !== 2 && groupId) {
-    throw new ForbiddenError('You must be a tier 2 patron to claim group benefits.');
+    return errored({ code: 'INSUFFICIENT_PATRON_TIER' });
   }
 
   let playerId;
@@ -32,8 +39,8 @@ async function claimPatreonBenefits(
       where: { username: standardizeUsername(username) }
     });
 
-    if (!player) {
-      throw new NotFoundError('Player not found.');
+    if (player === null) {
+      return errored({ code: 'PLAYER_NOT_FOUND' });
     }
 
     playerId = player.id;
@@ -44,8 +51,8 @@ async function claimPatreonBenefits(
       where: { id: groupId }
     });
 
-    if (!group) {
-      throw new NotFoundError('Group not found.');
+    if (group === null) {
+      return errored({ code: 'GROUP_NOT_FOUND' });
     }
   }
 
@@ -61,7 +68,5 @@ async function claimPatreonBenefits(
 
   jobManager.add(JobType.SYNC_PATRONS, {});
 
-  return updatedPatron;
+  return complete(updatedPatron);
 }
-
-export { claimPatreonBenefits };

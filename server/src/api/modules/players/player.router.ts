@@ -266,7 +266,21 @@ router.put(
     const { country } = req.body;
 
     const result = await changePlayerCountry(username, country);
-    const response = formatPlayerResponse(result);
+
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'INVALID_COUNTRY':
+          throw new BadRequestErrorZ(result.error);
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'FAILED_TO_UPDATE_PLAYER':
+          throw result.error;
+        default:
+          assertNever(result.error);
+      }
+    }
+
+    const response = formatPlayerResponse(result.value);
 
     res.status(200).json(response);
   })
@@ -413,8 +427,19 @@ router.delete(
 
     const result = await deletePlayer(username);
 
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'FAILED_TO_DELETE_PLAYER':
+          throw result.error;
+        default:
+          assertNever(result.error);
+      }
+    }
+
     res.status(200).json({
-      message: `Successfully deleted player: ${result.displayName}`
+      message: `Successfully deleted player: ${result.value.displayName}`
     });
   })
 );
@@ -472,8 +497,21 @@ router.get(
     const { username } = req.params;
     const { metric, period, startDate, endDate } = req.query;
 
-    const results = await findPlayerSnapshotTimeline(username, metric, period, startDate, endDate);
-    res.status(200).json(results);
+    const result = await findPlayerSnapshotTimeline(username, metric, period, startDate, endDate);
+
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'INVALID_PERIOD':
+        case 'INVALID_DATE_RANGE':
+          throw new BadRequestErrorZ(result.error);
+        default:
+          assertNever(result.error);
+      }
+    }
+
+    res.status(200).json(result.value);
   })
 );
 
@@ -489,7 +527,16 @@ router.get(
 
     const result = await findPlayerArchives(username);
 
-    const response = result.map(a => ({
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        default:
+          assertNever(result.error.code);
+      }
+    }
+
+    const response = result.value.map(a => ({
       ...formatPlayerArchiveResponse(a.archive),
       player: formatPlayerResponse(a.player)
     }));
@@ -637,8 +684,21 @@ router.get(
     const { username } = req.params;
     const { period, startDate, endDate } = req.query;
 
-    const results = await findPlayerDeltas(username, period, startDate, endDate);
-    res.status(200).json(results);
+    const result = await findPlayerDeltas(username, period, startDate, endDate);
+
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'INVALID_PERIOD':
+        case 'INVALID_DATE_RANGE':
+          throw new BadRequestErrorZ(result.error);
+        default:
+          assertNever(result.error);
+      }
+    }
+
+    res.status(200).json(result.value);
   })
 );
 
@@ -657,8 +717,18 @@ router.get(
     const { username } = req.params;
     const { metric, period } = req.query;
 
-    const records = await findPlayerRecords(username, period, metric);
-    const response = records.map(formatRecordResponse);
+    const result = await findPlayerRecords(username, period, metric);
+
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        default:
+          assertNever(result.error.code);
+      }
+    }
+
+    const response = result.value.map(formatRecordResponse);
 
     res.status(200).json(response);
   })

@@ -53,7 +53,7 @@ describe('Patrons API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe('Username and/or groupId must be provided.');
+      expect(response.body.code).toBe('NO_USERNAME_OR_GROUP_ID_PROVIDED');
     });
 
     it('should not claim patreon benefits (discord id not a patron)', async () => {
@@ -62,7 +62,7 @@ describe('Patrons API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD, groupId: 123 });
 
       expect(response.status).toBe(404);
-      expect(response.body.message).toBe('No patronage found for this discordId.');
+      expect(response.body.code).toBe('PATRON_NOT_FOUND');
     });
 
     it('should not claim patreon benefits (T1 patron cannot link a groupId)', async () => {
@@ -81,7 +81,7 @@ describe('Patrons API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD, groupId: 123 });
 
       expect(response.status).toBe(403);
-      expect(response.body.message).toBe('You must be a tier 2 patron to claim group benefits.');
+      expect(response.body.code).toBe('INSUFFICIENT_PATRON_TIER');
     });
 
     it('should not claim patreon benefits (player not found)', async () => {
@@ -90,7 +90,7 @@ describe('Patrons API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD, username: 'toph' });
 
       expect(response.status).toBe(404);
-      expect(response.body.message).toBe('Player not found.');
+      expect(response.body.code).toBe('PLAYER_NOT_FOUND');
     });
 
     it('should not claim patreon benefits (group not found)', async () => {
@@ -105,7 +105,7 @@ describe('Patrons API', () => {
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD, groupId: 123 });
 
       expect(response.status).toBe(404);
-      expect(response.body.message).toBe('Group not found.');
+      expect(response.body.code).toBe('GROUP_NOT_FOUND');
     });
 
     it('should claim patreon PLAYER benefits', async () => {

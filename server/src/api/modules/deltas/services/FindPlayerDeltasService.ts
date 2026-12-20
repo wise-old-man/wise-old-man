@@ -1,27 +1,30 @@
+import { AsyncResult, complete, errored, isErrored, Result } from '@attio/fetchable';
 import prisma from '../../../../prisma';
 import { Period } from '../../../../types';
 import { parsePeriodExpression } from '../../../../utils/shared/parse-period-expression.util';
-import { BadRequestError, NotFoundError } from '../../../errors';
 import { PlayerDeltasMapResponse } from '../../../responses';
 import { standardizeUsername } from '../../players/player.utils';
 import { calculatePlayerDeltas, emptyPlayerDelta } from '../delta.utils';
 
-async function findPlayerDeltas(
+export async function findPlayerDeltas(
   username: string,
   period?: Period | string,
   minDate?: Date,
   maxDate?: Date
-): Promise<{
-  startsAt: Date | null;
-  endsAt: Date | null;
-  data: PlayerDeltasMapResponse;
-}> {
+): AsyncResult<
+  {
+    startsAt: Date | null;
+    endsAt: Date | null;
+    data: PlayerDeltasMapResponse;
+  },
+  { code: 'PLAYER_NOT_FOUND' } | { code: 'INVALID_DATE_RANGE' } | { code: 'INVALID_PERIOD' }
+> {
   if (!period && (!minDate || !maxDate)) {
-    throw new BadRequestError('Invalid period and start/end dates.');
+    return errored({ code: 'INVALID_DATE_RANGE' });
   }
 
   if (minDate && maxDate && minDate >= maxDate) {
-    throw new BadRequestError('Min date must be before the max date.');
+    return errored({ code: 'INVALID_DATE_RANGE' });
   }
 
   const player = await prisma.player.findFirst({
@@ -35,14 +38,20 @@ async function findPlayerDeltas(
     }
   });
 
-  if (!player) {
-    throw new NotFoundError('Player not found.');
+  if (player === null) {
+    return errored({ code: 'PLAYER_NOT_FOUND' });
+  }
+
+  const startDateResult = parseStartDate(period, minDate);
+
+  if (isErrored(startDateResult)) {
+    return startDateResult;
   }
 
   const startSnapshot = await prisma.snapshot.findFirst({
     where: {
       playerId: player.id,
-      createdAt: { gte: parseStartDate(period, minDate) }
+      createdAt: { gte: startDateResult.value }
     },
     orderBy: {
       createdAt: 'asc'
@@ -66,38 +75,37 @@ async function findPlayerDeltas(
 
   // Player was inactive during this period (no snapshots), return empty deltas
   if (!startSnapshot || !endSnapshot) {
-    return {
+    return complete({
       startsAt: null,
       endsAt: null,
       data: emptyPlayerDelta()
-    };
+    });
   }
 
-  const data = calculatePlayerDeltas(startSnapshot, endSnapshot, player);
-
-  return {
+  return complete({
     startsAt: startSnapshot.createdAt,
     endsAt: endSnapshot.createdAt,
-    data
-  };
+    data: calculatePlayerDeltas(startSnapshot, endSnapshot, player)
+  });
 }
 
-function parseStartDate(period: Period | string | undefined, minDate?: Date): Date {
+function parseStartDate(
+  period: Period | string | undefined,
+  minDate?: Date
+): Result<Date, { code: 'INVALID_DATE_RANGE' } | { code: 'INVALID_PERIOD' }> {
   if (period) {
     const parsedPeriod = parsePeriodExpression(period);
 
     if (!parsedPeriod) {
-      throw new BadRequestError(`Invalid period: ${period}.`);
+      return errored({ code: 'INVALID_PERIOD' as const });
     }
 
-    return new Date(Date.now() - parsedPeriod.durationMs);
+    return complete(new Date(Date.now() - parsedPeriod.durationMs));
   }
 
   if (!minDate) {
-    throw new BadRequestError('Invalid period and start/end dates.');
+    return errored({ code: 'INVALID_DATE_RANGE' as const });
   }
 
-  return minDate;
+  return complete(minDate);
 }
-
-export { findPlayerDeltas };
