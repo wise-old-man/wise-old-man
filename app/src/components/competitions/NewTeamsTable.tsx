@@ -156,7 +156,7 @@ function getColumnDefinitions(selectedMetric: Metric | "total"): ColumnDef<Team>
 
         return (
           <FormattedNumber
-            value={total}
+            value={Math.round(total)}
             colored
             tooltipContent={
               <MetricDeltasTooltip
@@ -230,7 +230,7 @@ function getColumnDefinitions(selectedMetric: Metric | "total"): ColumnDef<Team>
             </Tooltip>
             (
             <FormattedNumber
-              value={mvp.deltas.find((d) => d.metric === selectedMetric)?.values.gained ?? 0}
+              value={Math.round(mvp.deltas.find((d) => d.metric === selectedMetric)?.values.gained ?? 0)}
               colored
             />
             )
