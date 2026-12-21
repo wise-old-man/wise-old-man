@@ -84,7 +84,7 @@ function Inner() {
         >
           <PlayerIdentity player={entry.player} caption={getGapCaption(entry)} />
           <FormattedNumber
-            value={entry.gained}
+            value={Math.round(entry.gained)}
             colored
             className="text-xs font-semibold tabular-nums"
             tooltipContent={<MetricDeltasTooltip deltas={entry.deltas} type="values" field="gained" />}
@@ -205,14 +205,14 @@ function buildPastDayDelta(previous: MetricDelta, current: MetricDelta): MetricD
 
 function getGapCaption(entry: MomentumEntry) {
   if (entry.currentStanding === 1) {
-    return `Lead over 2nd place: ${formatNumber(-entry.currentGap, true)}`;
+    return `Lead over 2nd place: ${formatNumber(-Math.round(entry.currentGap), true)}`;
   }
 
   // A player who has since dropped out of first place was ahead of it before, which would
   // render as a negative "before", so only show the trend when it reads as a gap on both ends.
   if (entry.previousGap <= 0) {
-    return `Gap to 1st place: ${formatNumber(entry.currentGap, true)}`;
+    return `Gap to 1st place: ${formatNumber(Math.round(entry.currentGap), true)}`;
   }
 
-  return `Gap to 1st: ${formatNumber(entry.previousGap, true)} → ${formatNumber(entry.currentGap, true)}`;
+  return `Gap to 1st: ${formatNumber(Math.round(entry.previousGap), true)} → ${formatNumber(Math.round(entry.currentGap), true)}`;
 }

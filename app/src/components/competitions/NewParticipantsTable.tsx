@@ -154,7 +154,7 @@ function TeamHeader({
         </span>
         <span className="px-3">|</span>
         <span>
-          Total: <FormattedNumber colored value={totalGained} />
+          Total: <FormattedNumber colored value={Math.round(totalGained)} />
         </span>
         <span className="px-3">|</span>
         <span>

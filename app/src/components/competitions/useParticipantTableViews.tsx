@@ -208,7 +208,7 @@ function getViewDefinitions(
       accessorFn: (row) => getGained(row, selectedMetric),
       cell: (row, gained) => (
         <FormattedNumber
-          value={gained}
+          value={Math.round(gained)}
           colored
           tooltipContent={<MetricDeltasTooltip deltas={row.deltas} type="values" field="gained" />}
         />
@@ -247,7 +247,7 @@ function getViewDefinitions(
       cell: (row, gap) => {
         return (
           <FormattedNumber
-            value={gap}
+            value={Math.round(gap)}
             tooltipContent={renderBreakdown(row, "Gap to the next rank", (metric) => {
               const value = getGap(row, metric);
               return value === undefined ? EMPTY_CELL : <FormattedNumber value={value} />;
@@ -313,12 +313,12 @@ function getViewDefinitions(
     start: {
       label: "Start",
       accessorFn: (row) => getValue(row, "start"),
-      cell: (row, value) => renderValueCell(row, value, "start"),
+      cell: (row, value) => renderValueCell(row, Math.round(value), "start"),
     },
     end: {
       label: "End",
       accessorFn: (row) => getValue(row, "end"),
-      cell: (row, value) => renderValueCell(row, value, "end"),
+      cell: (row, value) => renderValueCell(row, Math.round(value), "end"),
     },
   };
 }
