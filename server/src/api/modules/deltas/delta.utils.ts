@@ -24,7 +24,7 @@ import {
   getPlayerEHP
 } from '../../modules/efficiency/efficiency.utils';
 import { PlayerDeltasMapResponse } from '../../responses';
-import { getTotalLevel } from '../snapshots/snapshot.utils';
+import { DECREASABLE_METRICS, getTotalLevel } from '../snapshots/snapshot.utils';
 
 const EMPTY_PROGRESS = Object.freeze({ start: 0, end: 0, gained: 0 }) satisfies MetricDelta;
 
@@ -79,7 +79,14 @@ export function calculateValueDiff(metric: Metric, startSnapshot: Snapshot, endS
   const startValue = startSnapshot && startSnapshot[valueKey] ? startSnapshot[valueKey] : -1;
   const endValue = endSnapshot && endSnapshot[valueKey] ? endSnapshot[valueKey] : -1;
 
-  let gainedValue = roundNumber(Math.max(0, endValue - Math.max(startValue, 0)), 5);
+  // Some metrics can decrease, unlike most metrics (see getNegativeGains in snapshot.utils.ts)
+  const isDecreasableMetric = DECREASABLE_METRICS.includes(metric);
+  const bothRanked = startValue >= 0 && endValue >= 0;
+
+  let gainedValue =
+    isDecreasableMetric && bothRanked
+      ? roundNumber(endValue - startValue, 5)
+      : roundNumber(Math.max(0, endValue - Math.max(startValue, 0)), 5);
 
   // Some players with low total level (but high exp) can sometimes fall off the hiscores
   // causing their starting exp to be -1, this would then cause the diff to think
