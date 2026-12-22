@@ -21,6 +21,13 @@ export const POST_RELEASE_HISCORE_ADDITIONS = [
   Metric.ARTIO
 ];
 
+export const DECREASABLE_METRICS: Metric[] = [
+  Metric.EHP,
+  Metric.EHB,
+  Metric.LAST_MAN_STANDING,
+  Metric.PVP_ARENA
+];
+
 // On this date, the Bounty Hunter was updated and scores were reset.
 const BOUNTY_HUNTER_UPDATE_DATE = new Date('2023-05-24T10:30:00.000Z');
 
@@ -66,7 +73,7 @@ function getExcessiveGains(before: Snapshot, after: Snapshot) {
 
 function getNegativeGains(before: Snapshot, after: Snapshot) {
   // LMS scores, PVP ARENA scores, EHP and EHB can fluctuate overtime
-  const metricsToIgnore: Metric[] = [Metric.EHP, Metric.EHB, Metric.LAST_MAN_STANDING, Metric.PVP_ARENA];
+  const metricsToIgnore: Metric[] = [...DECREASABLE_METRICS];
 
   // The Bounty Hunter game update on May 24th 2023 reset people's BH scores, so if this game update happened
   // in between the two snapshots, we should also ignore BH score negative gains.
