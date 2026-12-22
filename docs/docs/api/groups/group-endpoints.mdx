@@ -413,7 +413,7 @@ Edit an existing group. Returns the updated [GroupDetails](/api/groups/group-typ
 | description      | string?                                                                                    | `false`  | The group's description.                                |
 | homeworld        | number?                                                                                    | `false`  | The group's homeworld.                                  |
 | members          | [GroupMemberFragment](/api/groups/group-type-definitions#object-group-member-fragment)[] ? | `false`  | The group's new members list.                           |
-| bannerImage      | string?                                                                                    | `false`  | The group's banner image URL **(only patron groups)**.  |
+| bannerImage      | string?                                                                                    | `false`  | The group's banner image URL **(only patron groups)**. Set to `null` or `""` to remove it. |
 | profileImage     | string?                                                                                    | `false`  | The group's profile image URL **(only patron groups)**. |
 | socialLinks      | [GroupSocialLinks](/api/groups/group-type-definitions#object-groupsociallinks)?            | `false`  | The group's social links **(only patron groups)**.      |
 | verificationCode | string                                                                                     | `true`   | The group's verification code.                          |

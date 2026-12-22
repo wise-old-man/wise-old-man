@@ -129,7 +129,12 @@ router.put(
       clanChat: z.optional(z.string().min(1).max(12)),
       homeworld: z.optional(z.number().int().positive().max(MAX_INT_4)),
       description: z.optional(z.string().min(1).max(100)),
-      bannerImage: z.optional(z.string().max(255).url()),
+      bannerImage: z.optional(
+        z.preprocess(
+          str => (str === '' ? null : str),
+          z.string().max(255).url().or(z.null())
+        ) as unknown as z.ZodUnion<[z.ZodString, z.ZodNull]>
+      ),
       profileImage: z.optional(z.string().max(255).url()),
       socialLinks: z.optional(socialLinksSchema),
       members: z.optional(z.array(memberSchema)),
