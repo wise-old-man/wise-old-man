@@ -1,13 +1,20 @@
 "use client";
 
-import { formatNumber, MetricProps } from "@wise-old-man/utils";
+import { formatNumber } from "@wise-old-man/utils";
 import { MetricIcon } from "../Icon";
 import ImageWithFallback from "../ImageWithFallback";
 import { useCompetitionPageContext } from "./CompetitionPageContext";
 import { cn } from "~/utils/styling";
+import { CompetitionWeightedBreakdown } from "./CompetitionWeightedBreakdown";
+import { getAggregateWeightedMetricBreakdown, getWeightedMetrics } from "~/utils/weighted-competition";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../Tooltip";
 
 export function CompetitionTotalGained() {
-  const { competition, selectedMetric } = useCompetitionPageContext();
+  const { competition, effectiveMetrics, selectedMetric } = useCompetitionPageContext();
+  const weightedMetrics = getWeightedMetrics(
+    competition,
+    selectedMetric === "total" ? effectiveMetrics : [selectedMetric],
+  );
 
   const sum = competition.participations.reduce(
     (acc, p) => acc + (p.deltas.find((d) => d.metric === selectedMetric)?.values.gained ?? 0),
@@ -32,10 +39,26 @@ export function CompetitionTotalGained() {
           <MetricIcon metric={selectedMetric} />
         </div>
       )}
-      <div className="z-1 relative flex flex-col gap-y-0.5">
-        <span className="line-clamp-1 text-xs text-gray-100">Total gained</span>
-        <span className="line-clamp-1 text-xl font-medium">{formatNumber(sum)}</span>
-      </div>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="Show weighted score breakdown"
+            className="z-1 relative flex min-w-0 items-center gap-x-2 text-left"
+          >
+            <span className="flex min-w-0 flex-col gap-y-0.5">
+              <span className="line-clamp-1 text-xs text-gray-100">Weighted score</span>
+              <span className="line-clamp-1 text-xl font-medium">{formatNumber(sum)}</span>
+            </span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent className="min-w-[16rem] max-w-lg">
+          <CompetitionWeightedBreakdown
+            totalValue={sum}
+            items={getAggregateWeightedMetricBreakdown(competition.participations, weightedMetrics)}
+          />
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import {
+  CompetitionTopHistoryResponse,
   Metric,
   MetricProps,
   ParticipantHistoryResponse,
   isActivity,
   isBoss,
 } from "@wise-old-man/utils";
+import { WeightedMetricContribution } from "./weighted-competition";
 
 /**
  * Converts a participant's value history into a timeseries of gains, relative to their
@@ -33,6 +35,39 @@ export function convertToDiffTimeseries(
   }));
 
   return [...dedupeByValue(diffPoints.slice(0, -1)), diffPoints[diffPoints.length - 1]];
+}
+
+export function convertToWeightedDiffTimeseries(
+  history: CompetitionTopHistoryResponse["history"],
+): Array<{
+  time: number;
+  value: number;
+  breakdown: WeightedMetricContribution[];
+}> {
+  if (history.length === 0) return [];
+
+  const sortedHistory = [...history].sort((a, b) => a.date.getTime() - b.date.getTime());
+  const baseline = new Map(sortedHistory[0].metrics.map(({ metric, value }) => [metric, value]));
+
+  return sortedHistory.map((point) => {
+    const breakdown = point.metrics
+      .map(({ metric, value, weight }) => {
+        const start = baseline.get(metric) ?? 0;
+        const current = value < 0 ? 0 : value;
+        const rawGained =
+          metric === Metric.OVERALL && start < 0 ? 0 : Math.max(0, current - Math.max(0, start));
+        const weightedGained = Math.max(0, Math.round(rawGained * weight * 100_000) / 100_000);
+
+        return { metric, weight, rawGained, weightedGained };
+      })
+      .sort((a, b) => b.weightedGained - a.weightedGained);
+
+    return {
+      time: point.date.getTime(),
+      value: breakdown.reduce((sum, item) => sum + item.weightedGained, 0),
+      breakdown,
+    };
+  });
 }
 
 function dedupeByValue(points: Array<{ value: number; time: number }>) {
