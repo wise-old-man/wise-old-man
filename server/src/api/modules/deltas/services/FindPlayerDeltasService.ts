@@ -1,29 +1,35 @@
 import { AsyncResult, complete, errored, isErrored, Result } from '@attio/fetchable';
 import prisma from '../../../../prisma';
-import { Period } from '../../../../types';
+import { Period, PlayerAnnotationType } from '../../../../types';
 import { parsePeriodExpression } from '../../../../utils/shared/parse-period-expression.util';
 import { PlayerDeltasMapResponse } from '../../../responses';
 import { standardizeUsername } from '../../players/player.utils';
 import { calculatePlayerDeltas, emptyPlayerDelta } from '../delta.utils';
 
+type TimeFilter =
+  | {
+      period: Period | string;
+    }
+  | {
+      minDate: Date;
+      maxDate: Date;
+    };
+
 export async function findPlayerDeltas(
   username: string,
-  period?: Period | string,
-  minDate?: Date,
-  maxDate?: Date
+  timeFilter: TimeFilter
 ): AsyncResult<
   {
     startsAt: Date | null;
     endsAt: Date | null;
     data: PlayerDeltasMapResponse;
   },
-  { code: 'PLAYER_NOT_FOUND' } | { code: 'INVALID_DATE_RANGE' } | { code: 'INVALID_PERIOD' }
+  | { code: 'PLAYER_NOT_FOUND' }
+  | { code: 'PLAYER_OPTED_OUT' }
+  | { code: 'INVALID_DATE_RANGE' }
+  | { code: 'INVALID_PERIOD' }
 > {
-  if (!period && (!minDate || !maxDate)) {
-    return errored({ code: 'INVALID_DATE_RANGE' });
-  }
-
-  if (minDate && maxDate && minDate >= maxDate) {
+  if (!('period' in timeFilter) && timeFilter.minDate >= timeFilter.maxDate) {
     return errored({ code: 'INVALID_DATE_RANGE' });
   }
 
@@ -34,7 +40,8 @@ export async function findPlayerDeltas(
     include: {
       // If fetching by period (not custom time range), the "end" snapshots will always be
       // the player's latest snapshots. So it's cheaper to just pull them from the "latestSnapshot" relation
-      latestSnapshot: !!period
+      latestSnapshot: 'period' in timeFilter,
+      annotations: true
     }
   });
 
@@ -42,7 +49,11 @@ export async function findPlayerDeltas(
     return errored({ code: 'PLAYER_NOT_FOUND' });
   }
 
-  const startDateResult = parseStartDate(period, minDate);
+  if (player.annotations.some(a => a.type === PlayerAnnotationType.OPT_OUT)) {
+    return errored({ code: 'PLAYER_OPTED_OUT' });
+  }
+
+  const startDateResult = parseStartDate(timeFilter);
 
   if (isErrored(startDateResult)) {
     return startDateResult;
@@ -65,7 +76,7 @@ export async function findPlayerDeltas(
     endSnapshot = await prisma.snapshot.findFirst({
       where: {
         playerId: player.id,
-        createdAt: period ? undefined : { lte: maxDate }
+        createdAt: 'period' in timeFilter ? undefined : { lte: timeFilter.maxDate }
       },
       orderBy: {
         createdAt: 'desc'
@@ -89,23 +100,16 @@ export async function findPlayerDeltas(
   });
 }
 
-function parseStartDate(
-  period: Period | string | undefined,
-  minDate?: Date
-): Result<Date, { code: 'INVALID_DATE_RANGE' } | { code: 'INVALID_PERIOD' }> {
-  if (period) {
-    const parsedPeriod = parsePeriodExpression(period);
-
-    if (!parsedPeriod) {
-      return errored({ code: 'INVALID_PERIOD' as const });
-    }
-
-    return complete(new Date(Date.now() - parsedPeriod.durationMs));
+function parseStartDate(timeFilter: TimeFilter): Result<Date, { code: 'INVALID_PERIOD' }> {
+  if (!('period' in timeFilter)) {
+    return complete(timeFilter.minDate);
   }
 
-  if (!minDate) {
-    return errored({ code: 'INVALID_DATE_RANGE' as const });
+  const parsedPeriod = parsePeriodExpression(timeFilter.period);
+
+  if (!parsedPeriod) {
+    return errored({ code: 'INVALID_PERIOD' });
   }
 
-  return complete(minDate);
+  return complete(new Date(Date.now() - parsedPeriod.durationMs));
 }

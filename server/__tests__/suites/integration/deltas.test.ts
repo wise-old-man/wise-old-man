@@ -269,7 +269,7 @@ describe('Deltas API', () => {
 
   describe('2 - Fetch Player Deltas', () => {
     it('should not fetch (player not found)', async () => {
-      const result = await findPlayerDeltas('woaaaaaah', 'week');
+      const result = await findPlayerDeltas('woaaaaaah', { period: 'week' });
 
       assertErrored(result);
       expect(result.error.code).toBe('PLAYER_NOT_FOUND');
@@ -284,7 +284,7 @@ describe('Deltas API', () => {
         }
       });
 
-      const result = await findPlayerDeltas(testPlayer.username, 'week');
+      const result = await findPlayerDeltas(testPlayer.username, { period: 'week' });
 
       assertComplete(result);
 
@@ -304,7 +304,7 @@ describe('Deltas API', () => {
       const response = await api.get(`/players/psikoi/gained`);
 
       expect(response.status).toBe(400);
-      expect(response.body.code).toBe('INVALID_DATE_RANGE');
+      expect(response.body.code).toBe('VALIDATION_ERROR');
     });
 
     it('should fetch (common periods + map formatting)', async () => {

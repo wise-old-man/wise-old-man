@@ -55,6 +55,16 @@ export default async function PlayerLayout(props: PropsWithChildren<PageProps>) 
     return <Container>{children}</Container>;
   }
 
+  const hasOptedOut = player.annotations?.some((a) => a.type === PlayerAnnotationType.OPT_OUT);
+
+  if (hasOptedOut) {
+    return (
+      <Container>
+        <PlayerAnnotationsAlert player={player} />
+      </Container>
+    );
+  }
+
   return (
     <Container className="relative">
       {player.status !== PlayerStatus.ACTIVE && (
@@ -362,7 +372,7 @@ function PlayerAnnotationsAlert(props: { player: PlayerDetailsResponse }) {
     return (
       <div className="mb-7">
         <Alert variant="default" className="border-blue-700 bg-blue-900/10">
-          <AlertTitle>Opted out of tracking</AlertTitle>
+          <AlertTitle>{props.player.displayName} has opted out of tracking</AlertTitle>
           <AlertDescription>
             <p>
               This player has requested to be excluded from tracking. For help or more information{" "}

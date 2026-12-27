@@ -20,12 +20,32 @@ export async function createPlayerAnnotation(
     return errored({ code: 'DUPLICATE_PLAYER_ANNOTATION' });
   }
 
-  const result = await prisma.playerAnnotation.create({
-    data: {
-      playerId: player.id,
-      type: annotationType
+  const newAnnotation = await prisma.$transaction(async tx => {
+    // If it's an opt out, we remove the profile from any groups and competitions.
+    if (annotationType === PlayerAnnotationType.OPT_OUT) {
+      await tx.membership.deleteMany({
+        where: {
+          playerId: player.id
+        }
+      });
+
+      await tx.participation.deleteMany({
+        where: {
+          playerId: player.id,
+          competition: { endsAt: { gte: new Date() } }
+        }
+      });
     }
+
+    const annotation = await tx.playerAnnotation.create({
+      data: {
+        playerId: player.id,
+        type: annotationType
+      }
+    });
+
+    return annotation;
   });
 
-  return complete(result);
+  return complete(newAnnotation);
 }

@@ -462,15 +462,33 @@ router.get(
     const { username } = req.params;
     const { period, startDate, endDate, ...pagination } = req.query;
 
-    const player = await prisma.player.findFirst({
-      where: { username: standardizeUsername(username) }
-    });
+    const timeFilter =
+      startDate && endDate
+        ? {
+            minDate: startDate,
+            maxDate: endDate
+          }
+        : period
+          ? { period }
+          : undefined;
 
-    if (!player) {
-      throw new NotFoundError('Player not found.');
+    const result = await findPlayerSnapshots(username, timeFilter, pagination);
+
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'INVALID_PERIOD':
+        case 'INVALID_DATE_RANGE':
+          throw new BadRequestErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
+        default:
+          assertNever(result.error);
+      }
     }
 
-    const snapshots = await findPlayerSnapshots(player.id, period, startDate, endDate, pagination);
+    const { player, snapshots } = result.value;
 
     const response = snapshots.map(snapshot =>
       formatSnapshotResponse(snapshot, getPlayerEfficiencyMap(snapshot, player))
@@ -497,12 +515,24 @@ router.get(
     const { username } = req.params;
     const { metric, period, startDate, endDate } = req.query;
 
-    const result = await findPlayerSnapshotTimeline(username, metric, period, startDate, endDate);
+    const timeFilter =
+      startDate && endDate
+        ? {
+            minDate: startDate,
+            maxDate: endDate
+          }
+        : period
+          ? { period }
+          : undefined;
+
+    const result = await findPlayerSnapshotTimeline(username, metric, timeFilter);
 
     if (isErrored(result)) {
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         case 'INVALID_PERIOD':
         case 'INVALID_DATE_RANGE':
           throw new BadRequestErrorZ(result.error);
@@ -531,8 +561,10 @@ router.get(
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
-          assertNever(result.error.code);
+          assertNever(result.error);
       }
     }
 
@@ -563,8 +595,10 @@ router.get(
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
-          assertNever(result.error.code);
+          assertNever(result.error);
       }
     }
 
@@ -597,8 +631,10 @@ router.get(
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
-          assertNever(result.error.code);
+          assertNever(result.error);
       }
     }
 
@@ -631,8 +667,10 @@ router.get(
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
-          assertNever(result.error.code);
+          assertNever(result.error);
       }
     }
 
@@ -661,8 +699,20 @@ router.get(
   executeRequest(async (req, res) => {
     const { username } = req.params;
 
-    const nameChanges = await findPlayerNameChanges(username);
-    const response = nameChanges.map(formatNameChangeResponse);
+    const result = await findPlayerNameChanges(username);
+
+    if (isErrored(result)) {
+      switch (result.error.code) {
+        case 'PLAYER_NOT_FOUND':
+          throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
+        default:
+          assertNever(result.error);
+      }
+    }
+
+    const response = result.value.map(formatNameChangeResponse);
 
     res.status(200).json(response);
   })
@@ -674,17 +724,28 @@ router.get(
     params: z.object({
       username: z.string()
     }),
-    query: z.object({
-      period: z.optional(z.nativeEnum(Period).or(z.string())),
-      startDate: z.optional(getDateSchema('startDate')),
-      endDate: z.optional(getDateSchema('endDate'))
-    })
+    query: z.union([
+      z.object({
+        period: z.nativeEnum(Period).or(z.string())
+      }),
+      z.object({
+        startDate: getDateSchema('startDate'),
+        endDate: getDateSchema('endDate')
+      })
+    ])
   }),
   executeRequest(async (req, res) => {
     const { username } = req.params;
-    const { period, startDate, endDate } = req.query;
 
-    const result = await findPlayerDeltas(username, period, startDate, endDate);
+    const result = await findPlayerDeltas(
+      username,
+      'period' in req.query
+        ? req.query
+        : {
+            minDate: req.query.startDate,
+            maxDate: req.query.endDate
+          }
+    );
 
     if (isErrored(result)) {
       switch (result.error.code) {
@@ -693,6 +754,8 @@ router.get(
         case 'INVALID_PERIOD':
         case 'INVALID_DATE_RANGE':
           throw new BadRequestErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
           assertNever(result.error);
       }
@@ -723,8 +786,10 @@ router.get(
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
-          assertNever(result.error.code);
+          assertNever(result.error);
       }
     }
 
@@ -750,8 +815,10 @@ router.get(
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
-          assertNever(result.error.code);
+          assertNever(result.error);
       }
     }
 
@@ -777,8 +844,10 @@ router.get(
       switch (result.error.code) {
         case 'PLAYER_NOT_FOUND':
           throw new NotFoundErrorZ(result.error);
+        case 'PLAYER_OPTED_OUT':
+          throw new ForbiddenErrorZ(result.error);
         default:
-          assertNever(result.error.code);
+          assertNever(result.error);
       }
     }
 
