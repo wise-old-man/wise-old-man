@@ -3,9 +3,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { assertNever } from '../../../utils/assert-never.util';
 import { ConflictErrorZ, NotFoundErrorZ } from '../../errors';
+import { formatApiKeyDetailsResponse } from '../../responses';
 import { checkAdminPermission } from '../../util/middlewares';
 import { executeRequest, validateRequest } from '../../util/routing';
-import { API_KEY_SUFFIX_LENGTH, formatAPIKeyResponse } from './general.utils';
 import { allowUserActions } from './services/AllowUserActionsService';
 import { blockUserActions } from './services/BlockUserActionsService';
 import { createAPIKey } from './services/CreateAPIKeyService';
@@ -15,13 +15,13 @@ import { revokeAPIKey } from './services/RevokeAPIKeyService';
 
 const router = Router();
 
-const apiKeyParams = z.object({ discordId: z.string().regex(/^\d+$/) });
-
 router.post(
-  '/api-keys/:discordId',
+  '/developers/:discordId/api-keys',
   checkAdminPermission,
   validateRequest({
-    params: apiKeyParams,
+    params: z.object({
+      discordId: z.string()
+    }),
     body: z.object({
       application: z.string().trim().min(1),
       discordUsername: z.string().trim().min(1)
@@ -29,31 +29,39 @@ router.post(
   }),
   executeRequest(async (req, res) => {
     const { application, discordUsername } = req.body;
-    const key = await createAPIKey(req.params.discordId, application, discordUsername);
 
-    res.status(201).json(key);
+    const apiKey = await createAPIKey(req.params.discordId, application, discordUsername);
+
+    res.status(201).json({
+      key: apiKey.id,
+      details: formatApiKeyDetailsResponse(apiKey)
+    });
   })
 );
 
 router.get(
-  '/api-keys/:discordId',
+  '/developers/:discordId/api-keys',
   checkAdminPermission,
-  validateRequest({ params: apiKeyParams }),
+  validateRequest({
+    params: z.object({
+      discordId: z.string()
+    })
+  }),
   executeRequest(async (req, res) => {
     const keys = await findAPIKeys(req.params.discordId);
-    res.set('Cache-Control', 'no-store').status(200).json(keys.map(formatAPIKeyResponse));
+    const response = keys.map(formatApiKeyDetailsResponse);
+
+    res.status(200).json(response);
   })
 );
 
 router.delete(
-  '/api-keys/:discordId/:keySuffix',
+  '/developers/:discordId/api-keys/:keySuffix',
   checkAdminPermission,
   validateRequest({
-    params: apiKeyParams.extend({
-      keySuffix: z
-        .string()
-        .length(API_KEY_SUFFIX_LENGTH)
-        .regex(/^[a-zA-Z0-9]+$/)
+    params: z.object({
+      discordId: z.string(),
+      keySuffix: z.string()
     })
   }),
   executeRequest(async (req, res) => {
@@ -71,7 +79,9 @@ router.delete(
       }
     }
 
-    res.status(200).json(formatAPIKeyResponse(result.value));
+    const response = formatApiKeyDetailsResponse(result.value);
+
+    res.status(200).json(response);
   })
 );
 

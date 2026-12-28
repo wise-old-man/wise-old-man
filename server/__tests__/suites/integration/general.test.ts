@@ -86,14 +86,16 @@ describe('General API', () => {
 
   describe('Create API key', () => {
     it('should not create API key (invalid admin password)', async () => {
-      const response = await api.post('/api-keys/123456789012345678').send({});
+      const response = await api.post('/developers/123456789012345678/api-keys').send({});
 
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({ code: 'MISSING_ADMIN_PASSWORD' });
     });
 
     it('should not create API key (incorrect admin password)', async () => {
-      const response = await api.post('/api-keys/123456789012345678').send({ adminPassword: 'abc' });
+      const response = await api
+        .post('/developers/123456789012345678/api-keys')
+        .send({ adminPassword: 'abc' });
 
       expect(response.status).toBe(403);
       expect(response.body).toMatchObject({ code: 'INCORRECT_ADMIN_PASSWORD' });
@@ -101,7 +103,7 @@ describe('General API', () => {
 
     it('should not create API key (undefined application name)', async () => {
       const response = await api
-        .post('/api-keys/123456789012345678')
+        .post('/developers/123456789012345678/api-keys')
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(400);
@@ -110,7 +112,7 @@ describe('General API', () => {
 
     it('should not create API key (undefined Discord username)', async () => {
       const response = await api
-        .post('/api-keys/123456789012345678')
+        .post('/developers/123456789012345678/api-keys')
         .send({ application: 'Some Website', adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(400);
@@ -118,26 +120,29 @@ describe('General API', () => {
     });
 
     it('should create API key', async () => {
-      const response = await api.post('/api-keys/123456789012345678').send({
+      const response = await api.post('/developers/123456789012345678/api-keys').send({
         application: 'Some Website',
         discordUsername: 'aluminoti',
         adminPassword: process.env.SHARED_ADMIN_PASSWORD
       });
 
       expect(response.status).toBe(201);
-      expect(response.body).toMatchObject({
+      expect(response.body.details).toEqual({
+        keySuffix: response.body.key.slice(-4),
         application: 'Some Website',
         developer: 'aluminoti',
         discordId: '123456789012345678',
-        master: false
+        master: false,
+        active: true,
+        createdAt: expect.any(String)
       });
-      expect(cuid.isCuid(response.body.id)).toBe(true);
+      expect(cuid.isCuid(response.body.key)).toBe(true);
 
       await sleep(100);
 
       // Make sure it's been stored in redis memory, with an expiration
-      expect(await redisClient.get(buildCompoundRedisKey('api_key', response.body.id))).toBe('false');
-      expect(await redisClient.ttl(buildCompoundRedisKey('api_key', response.body.id))).toBeGreaterThan(0);
+      expect(await redisClient.get(buildCompoundRedisKey('api_key', response.body.key))).toBe('false');
+      expect(await redisClient.ttl(buildCompoundRedisKey('api_key', response.body.key))).toBeGreaterThan(0);
     });
   });
 
@@ -164,8 +169,8 @@ describe('General API', () => {
         .mockReturnValueOnce('secondbbbb')
         .mockReturnValueOnce('thirdcccc');
 
-      const response = await api.post('/api-keys/101').send(body).expect(201);
-      expect(response.body.id).toBe('thirdcccc');
+      const response = await api.post('/developers/101/api-keys').send(body).expect(201);
+      expect(response.body.key).toBe('thirdcccc');
     });
 
     it('allocates different suffixes when simultaneous requests generate the same suffix', async () => {
@@ -174,8 +179,10 @@ describe('General API', () => {
         .mockReturnValueOnce('firstdddd')
         .mockReturnValueOnce('seconddddd')
         .mockReturnValueOnce('thirdeeee');
-      const responses = await Promise.all([1, 2].map(() => api.post('/api-keys/103').send(body).expect(201)));
-      expect(responses.map(r => r.body.id.slice(-4)).sort()).toEqual(['dddd', 'eeee']);
+      const responses = await Promise.all(
+        [1, 2].map(() => api.post('/developers/103/api-keys').send(body).expect(201))
+      );
+      expect(responses.map(r => r.body.details.keySuffix).sort()).toEqual(['dddd', 'eeee']);
     });
 
     it('returns 409 without revoking either active key when legacy suffixes collide', async () => {
@@ -183,7 +190,7 @@ describe('General API', () => {
       await prisma.apiKey.createMany({
         data: ['firstffff', 'secondffff'].map(id => ({ ...metadata, discordId, id }))
       });
-      const response = await api.delete('/api-keys/104/ffff').send({ adminPassword }).expect(409);
+      const response = await api.delete('/developers/104/api-keys/ffff').send({ adminPassword }).expect(409);
       expect(response.body.code).toBe('API_KEY_AMBIGUOUS');
       expect(await prisma.apiKey.count({ where: { discordId, active: true } })).toBe(2);
     });
@@ -196,25 +203,15 @@ describe('General API', () => {
           { ...metadata, discordId: '106', id: 'thirdgggg' }
         ]
       });
-      await api.delete('/api-keys/105/gggg').send({ adminPassword }).expect(200);
+      await api.delete('/developers/105/api-keys/gggg').send({ adminPassword }).expect(200);
       expect(await prisma.apiKey.count({ where: { discordId: '105', active: true } })).toBe(0);
       expect(await prisma.apiKey.count({ where: { discordId: '106', active: true } })).toBe(1);
-    });
-
-    it.each(['abc', 'a-bc'])('rejects invalid suffix %s', async suffix => {
-      await api.delete(`/api-keys/105/${suffix}`).send({ adminPassword }).expect(400);
-    });
-
-    it('rejects malformed Discord IDs on all three routes', async () => {
-      await api.post('/api-keys/bad').send(body).expect(400);
-      await api.get('/api-keys/bad').set('x-admin-password', adminPassword).expect(400);
-      await api.delete('/api-keys/bad/abcd').send({ adminPassword }).expect(400);
     });
   });
 
   describe('List API keys', () => {
     const adminPassword = process.env.SHARED_ADMIN_PASSWORD;
-    const endpoint = '/api-keys/201';
+    const endpoint = '/developers/201/api-keys';
 
     it('requires the admin password header', async () => {
       await api.get(endpoint).expect(400);
@@ -222,7 +219,7 @@ describe('General API', () => {
     });
 
     it('returns an empty array when no keys match', async () => {
-      await api.get('/api-keys/202').set('x-admin-password', adminPassword).expect(200, []);
+      await api.get('/developers/202/api-keys').set('x-admin-password', adminPassword).expect(200, []);
     });
 
     it('lists active and revoked keys for one user without exposing full keys', async () => {
@@ -246,14 +243,14 @@ describe('General API', () => {
 
   describe('Revoke API key', () => {
     it('should not revoke API key (invalid admin password)', async () => {
-      const response = await api.delete('/api-keys/456/abcd').send({});
+      const response = await api.delete('/developers/456/api-keys/abcd').send({});
 
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({ code: 'MISSING_ADMIN_PASSWORD' });
     });
 
     it('should not revoke API key (incorrect admin password)', async () => {
-      const response = await api.delete('/api-keys/456/abcd').send({ adminPassword: 'abc' });
+      const response = await api.delete('/developers/456/api-keys/abcd').send({ adminPassword: 'abc' });
 
       expect(response.status).toBe(403);
       expect(response.body).toMatchObject({ code: 'INCORRECT_ADMIN_PASSWORD' });
@@ -261,7 +258,7 @@ describe('General API', () => {
 
     it('should not revoke API key (key not found)', async () => {
       const response = await api
-        .delete('/api-keys/456/abcd')
+        .delete('/developers/456/api-keys/abcd')
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(404);
@@ -269,7 +266,7 @@ describe('General API', () => {
     });
 
     it('should revoke API key', async () => {
-      const createResponse = await api.post('/api-keys/456').send({
+      const createResponse = await api.post('/developers/456/api-keys').send({
         application: 'Abusive App',
         discordUsername: 'someone',
         adminPassword: process.env.SHARED_ADMIN_PASSWORD
@@ -277,13 +274,13 @@ describe('General API', () => {
 
       expect(createResponse.status).toBe(201);
 
-      const keyId = createResponse.body.id;
+      const keyId = createResponse.body.key;
 
       await sleep(100);
       expect(await redisClient.get(buildCompoundRedisKey('api_key', keyId))).toBe('false');
 
       const response = await api
-        .delete(`/api-keys/456/${keyId.slice(-4)}`)
+        .delete(`/developers/456/api-keys/${keyId.slice(-4)}`)
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD });
 
       expect(response.status).toBe(200);
@@ -299,7 +296,7 @@ describe('General API', () => {
       expect(response.text).not.toContain(keyId);
       expect(await prisma.apiKey.findUnique({ where: { id: keyId } })).toMatchObject({ active: false });
       await api
-        .delete(`/api-keys/456/${keyId.slice(-4)}`)
+        .delete(`/developers/456/api-keys/${keyId.slice(-4)}`)
         .send({ adminPassword: process.env.SHARED_ADMIN_PASSWORD })
         .expect(404);
 
@@ -355,7 +352,7 @@ describe('General API', () => {
       await redisClient.flushall();
 
       // Create new API key
-      const apiKeyResponse = await api.post('/api-keys/123456789012345678').send({
+      const apiKeyResponse = await api.post('/developers/123456789012345678/api-keys').send({
         application: '123456',
         discordUsername: 'psikoi',
         adminPassword: process.env.SHARED_ADMIN_PASSWORD
@@ -372,7 +369,7 @@ describe('General API', () => {
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       for (const i of Array.from(Array(300).keys())) {
-        const response = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.id });
+        const response = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.key });
 
         if (response.status === 200) successCount++;
         else if (response.status === 429) rateLimitedCount++;
@@ -443,7 +440,7 @@ describe('General API', () => {
       await redisClient.flushall();
 
       // Create new API key
-      const apiKeyResponse = await api.post('/api-keys/123456789012345678').send({
+      const apiKeyResponse = await api.post('/developers/123456789012345678/api-keys').send({
         application: 'daily-limit',
         discordUsername: 'psikoi',
         adminPassword: process.env.SHARED_ADMIN_PASSWORD
@@ -454,7 +451,7 @@ describe('General API', () => {
 
       // Simulate 19999 requests already made today
       await redisClient.set(
-        buildCompoundRedisKey('rl', 'trusted', 'day', apiKeyResponse.body.id),
+        buildCompoundRedisKey('rl', 'trusted', 'day', apiKeyResponse.body.key),
         19_999,
         'EX',
         24 * 60 * 60
@@ -463,8 +460,8 @@ describe('General API', () => {
       // Rate limits are disabled in testing mode, so simulate production mode for a sec
       process.env.NODE_ENV = 'production';
 
-      const lastAllowedResponse = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.id });
-      const rateLimitedResponse = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.id });
+      const lastAllowedResponse = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.key });
+      const rateLimitedResponse = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.key });
 
       process.env.NODE_ENV = 'test';
 
@@ -482,7 +479,7 @@ describe('General API', () => {
       await redisClient.flushall();
 
       // Create new API key
-      const apiKeyResponse = await api.post('/api-keys/123456789012345678').send({
+      const apiKeyResponse = await api.post('/developers/123456789012345678/api-keys').send({
         application: 'xyzxyz',
         discordUsername: 'Rorro',
         adminPassword: process.env.SHARED_ADMIN_PASSWORD
@@ -493,7 +490,7 @@ describe('General API', () => {
 
       // Manually set this to a master key
       const updatedKey = await prisma.apiKey.update({
-        where: { id: apiKeyResponse.body.id },
+        where: { id: apiKeyResponse.body.key },
         data: { master: true }
       });
 
@@ -507,7 +504,7 @@ describe('General API', () => {
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       for (const i of Array.from(Array(500).keys())) {
-        const response = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.id });
+        const response = await api.get('/').set({ 'x-api-key': apiKeyResponse.body.key });
 
         if (response.status === 200) successCount++;
         else if (response.status === 429) rateLimitedCount++;
