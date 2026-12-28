@@ -232,11 +232,16 @@ router.post(
     const { username } = req.params;
 
     const player = await prisma.player.findFirst({
-      where: { username: standardizeUsername(username) }
+      where: { username: standardizeUsername(username) },
+      include: { annotations: true }
     });
 
     if (player === null) {
       throw new NotFoundError('Player not found.');
+    }
+
+    if (player.annotations.some(a => a.type === PlayerAnnotationType.OPT_OUT)) {
+      throw new ForbiddenErrorZ({ code: 'PLAYER_OPTED_OUT' });
     }
 
     const assertionResult = await assertPlayerType(player);

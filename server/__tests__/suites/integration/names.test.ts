@@ -805,38 +805,31 @@ describe('Names API', () => {
       expect(archive).not.toBeNull();
 
       // Check if annotations transfered correctly to the main player
-      const mainAnnotationsResponse = await api.get(`/players/USBC`);
+      // (read from the DB, since opted out players' details are not accessible through the API)
+      const mainAnnotations = await prisma.playerAnnotation.findMany({
+        where: { playerId: oldPlayerId }
+      });
 
-      expect(mainAnnotationsResponse.status).toBe(200);
-      expect(mainAnnotationsResponse.body.annotations.length).toBe(2);
+      expect(mainAnnotations.length).toBe(2);
 
       // Old player already had OPT_OUT, and the new player had OPT_OUT (deduped) AND FAKE_F2P
-      expect(
-        mainAnnotationsResponse.body.annotations.find(a => a.type === PlayerAnnotationType.FAKE_F2P)
-      ).toBeDefined();
-      expect(
-        mainAnnotationsResponse.body.annotations.find(a => a.type === PlayerAnnotationType.OPT_OUT)
-      ).toBeDefined();
+      expect(mainAnnotations.find(a => a.type === PlayerAnnotationType.FAKE_F2P)).toBeDefined();
+      expect(mainAnnotations.find(a => a.type === PlayerAnnotationType.OPT_OUT)).toBeDefined();
 
       // New player had BLOCKED but it was added after the transition date, so it was not transfered
-      expect(
-        mainAnnotationsResponse.body.annotations.find(a => a.type === PlayerAnnotationType.BLOCKED)
-      ).toBeUndefined();
+      expect(mainAnnotations.find(a => a.type === PlayerAnnotationType.BLOCKED)).toBeUndefined();
 
-      // Check if annotations transfered correctly to the main player
-      const archivedAnnotationsResponse = await api.get(`/players/${archiveUsername}`);
+      // Check the annotations that remained on the archived player
+      const archivedAnnotations = await prisma.playerAnnotation.findMany({
+        where: { playerId: newPlayerId }
+      });
 
-      expect(archivedAnnotationsResponse.status).toBe(200);
-      expect(archivedAnnotationsResponse.body.annotations.length).toBe(2);
+      expect(archivedAnnotations.length).toBe(2);
 
       // Old player already had OPT_OUT, so new player retained theirs
-      expect(
-        mainAnnotationsResponse.body.annotations.find(a => a.type === PlayerAnnotationType.OPT_OUT)
-      ).toBeDefined();
+      expect(archivedAnnotations.find(a => a.type === PlayerAnnotationType.OPT_OUT)).toBeDefined();
       // New player acquired this after the transition date, so it was not transfered
-      expect(
-        mainAnnotationsResponse.body.annotations.find(a => a.type === PlayerAnnotationType.FAKE_F2P)
-      ).toBeDefined();
+      expect(archivedAnnotations.find(a => a.type === PlayerAnnotationType.BLOCKED)).toBeDefined();
 
       // Both profiles are opted out, so their data should not be accessible
       for (const username of ['USBC', archiveUsername]) {
