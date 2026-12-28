@@ -1,33 +1,28 @@
-import { AsyncResult, complete, errored, fromPromise, isErrored } from '@attio/fetchable';
+import { AsyncResult, complete, errored } from '@attio/fetchable';
 import { jobManager, JobType } from '../../../../jobs';
-import prisma, { PrismaTypes } from '../../../../prisma';
+import prisma from '../../../../prisma';
 import { ApiKey } from '../../../../types';
 
 export async function revokeAPIKey(
-  id: string
-): AsyncResult<
-  ApiKey,
-  { code: 'API_KEY_NOT_FOUND' } | { code: 'FAILED_TO_REVOKE_API_KEY'; subError: unknown }
-> {
-  const updateResult = await fromPromise(
-    prisma.apiKey.update({
-      where: { id },
-      data: { active: false }
-    })
-  );
+  discordId: string,
+  keySuffix: string
+): AsyncResult<ApiKey, { code: 'API_KEY_NOT_FOUND' } | { code: 'API_KEY_AMBIGUOUS' }> {
+  const matches = await prisma.apiKey.findMany({
+    where: { discordId, active: true, id: { endsWith: keySuffix } },
+    select: { id: true },
+    take: 2
+  });
 
-  if (isErrored(updateResult)) {
-    if (
-      updateResult.error instanceof PrismaTypes.PrismaClientKnownRequestError &&
-      updateResult.error.code === 'P2025'
-    ) {
-      return errored({ code: 'API_KEY_NOT_FOUND' });
-    }
+  if (matches.length === 0) return errored({ code: 'API_KEY_NOT_FOUND' });
+  if (matches.length > 1) return errored({ code: 'API_KEY_AMBIGUOUS' });
 
-    return errored({ code: 'FAILED_TO_REVOKE_API_KEY', subError: updateResult.error });
-  }
+  const [key] = await prisma.apiKey.updateManyAndReturn({
+    where: { id: matches[0].id, discordId, active: true },
+    data: { active: false }
+  });
+
+  if (!key) return errored({ code: 'API_KEY_NOT_FOUND' });
 
   await jobManager.add(JobType.SYNC_API_KEYS, {});
-
-  return complete(updateResult.value);
+  return complete(key);
 }
