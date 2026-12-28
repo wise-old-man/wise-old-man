@@ -4,6 +4,7 @@ export interface PaginationOptions {
 }
 
 interface APIErrorData {
+  code?: string;
   message: string;
   data?: unknown;
 }
@@ -35,119 +36,87 @@ export function transformDates(input: unknown) {
 
 export function handleError(status: number, path: string, data?: APIErrorData): never {
   // Error responses without a valid JSON body still throw, with a generic message.
-  const message = data?.message ?? 'Unexpected error';
+  const params: ErrorParams = {
+    resource: path,
+    message: data?.message ?? 'Unexpected error',
+    code: data?.code,
+    data: data?.data
+  };
 
   switch (status) {
     case 400:
-      throw new BadRequestError(path, message, data?.data);
+      throw new BadRequestError(params);
     case 403:
-      throw new ForbiddenError(path, message, data?.data);
+      throw new ForbiddenError(params);
     case 404:
-      throw new NotFoundError(path, message);
+      throw new NotFoundError(params);
     case 409:
-      throw new ConflictError(path, message, data?.data);
+      throw new ConflictError(params);
     case 429:
-      throw new RateLimitError(path, message);
+      throw new RateLimitError(params);
     case 503:
-      throw new ServiceUnavailableError(path, message);
+      throw new ServiceUnavailableError(params);
     default:
-      throw new InternalServerError(path, message);
+      throw new InternalServerError(params);
   }
 }
 
-class BadRequestError extends Error {
-  name: string;
+interface ErrorParams {
   resource: string;
-  statusCode: number;
+  message: string;
+  code?: string;
+  data?: unknown;
+}
+
+abstract class APIError extends Error {
+  abstract name: string;
+  abstract statusCode: number;
+
+  resource: string;
+  code?: string;
   data?: unknown;
 
-  constructor(resource: string, message: string, data?: unknown) {
+  constructor({ resource, message, code, data }: ErrorParams) {
     super(message);
-    this.name = 'BadRequestError';
     this.resource = resource;
-    this.statusCode = 400;
+    this.code = code;
     this.data = data;
   }
 }
 
-class ConflictError extends Error {
-  name: string;
-  resource: string;
-  statusCode: number;
-  data?: unknown;
-
-  constructor(resource: string, message: string, data?: unknown) {
-    super(message);
-    this.name = 'ConflictError';
-    this.resource = resource;
-    this.statusCode = 409;
-    this.data = data;
-  }
+// Names are literal strings (not new.target.name)
+// so they survive minification in consumer bundles.
+class BadRequestError extends APIError {
+  name = 'BadRequestError';
+  statusCode = 400;
 }
 
-class ServiceUnavailableError extends Error {
-  name: string;
-  resource: string;
-  statusCode: number;
-
-  constructor(resource: string, message: string) {
-    super(message);
-    this.name = 'ServiceUnavailableError';
-    this.resource = resource;
-    this.statusCode = 503;
-  }
+class ForbiddenError extends APIError {
+  name = 'ForbiddenError';
+  statusCode = 403;
 }
 
-class ForbiddenError extends Error {
-  name: string;
-  resource: string;
-  statusCode: number;
-  data?: unknown;
-
-  constructor(resource: string, message: string, data?: unknown) {
-    super(message);
-    this.name = 'ForbiddenError';
-    this.resource = resource;
-    this.statusCode = 403;
-    this.data = data;
-  }
+class NotFoundError extends APIError {
+  name = 'NotFoundError';
+  statusCode = 404;
 }
 
-class NotFoundError extends Error {
-  name: string;
-  resource: string;
-  statusCode: number;
-
-  constructor(resource: string, message: string) {
-    super(message);
-    this.name = 'NotFoundError';
-    this.resource = resource;
-    this.statusCode = 404;
-  }
+class ConflictError extends APIError {
+  name = 'ConflictError';
+  statusCode = 409;
 }
 
-class RateLimitError extends Error {
-  name: string;
-  resource: string;
-  statusCode: number;
-
-  constructor(resource: string, message: string) {
-    super(message);
-    this.name = 'RateLimitError';
-    this.resource = resource;
-    this.statusCode = 429;
-  }
+class RateLimitError extends APIError {
+  name = 'RateLimitError';
+  statusCode = 429;
 }
 
-class InternalServerError extends Error {
-  name: string;
-  resource: string;
-  statusCode: number;
+class ServiceUnavailableError extends APIError {
+  name = 'ServiceUnavailableError';
+  statusCode = 503;
+}
 
-  constructor(resource: string, message: string) {
-    super(message);
-    this.name = 'InternalServerError';
-    this.resource = resource;
-    this.statusCode = 500;
-  }
+class InternalServerError extends APIError {
+  name = 'InternalServerError';
+  statusCode = 500;
 }
