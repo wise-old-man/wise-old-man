@@ -19,7 +19,7 @@ type PlayerDetails = {
 
 async function fetchPlayerDetails(
   username: string
-): AsyncResult<PlayerDetails, { code: 'PLAYER_NOT_FOUND' }> {
+): AsyncResult<PlayerDetails, { code: 'PLAYER_NOT_FOUND' } | { code: 'PLAYER_OPTED_OUT' }> {
   const player = await prisma.player.findFirst({
     where: { username: standardizeUsername(username) },
     include: { latestSnapshot: true, annotations: true }
@@ -29,9 +29,11 @@ async function fetchPlayerDetails(
     return errored({ code: 'PLAYER_NOT_FOUND' });
   }
 
-  const hasOptedOut = player.annotations?.some(a => a.type === PlayerAnnotationType.OPT_OUT);
+  if (player.annotations.some(a => a.type === PlayerAnnotationType.OPT_OUT)) {
+    return errored({ code: 'PLAYER_OPTED_OUT' });
+  }
 
-  if (!player.latestSnapshot && !hasOptedOut) {
+  if (!player.latestSnapshot) {
     // If this player's "latestSnapshot" isn't populated, fetch the latest snapshot from the DB
     const latestSnapshot = await prisma.snapshot.findFirst({
       where: { playerId: player.id },
@@ -62,7 +64,7 @@ async function fetchPlayerDetails(
   return complete({
     player: playerProps,
     annotations,
-    latestSnapshot: hasOptedOut ? null : latestSnapshot,
+    latestSnapshot,
     archive: currentArchive
   });
 }

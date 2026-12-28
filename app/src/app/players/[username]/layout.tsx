@@ -47,22 +47,22 @@ export default async function PlayerLayout(props: PropsWithChildren<PageProps>) 
   const { children, params } = props;
   const username = decodeURI(params.username);
 
-  const player = await getPlayerDetails(username).catch(() => null);
-
-  if (!player) {
-    // If it fails to fetch this player, fallback to only rendering the child node.
-    // This child will be the Error boundary defined in error.tsx.
-    return <Container>{children}</Container>;
-  }
-
-  const hasOptedOut = player.annotations?.some((a) => a.type === PlayerAnnotationType.OPT_OUT);
+  const { player, hasOptedOut } = await getPlayerDetails(username)
+    .then((player) => ({ player, hasOptedOut: false }))
+    .catch((e) => ({ player: null, hasOptedOut: "code" in e && e.code === "PLAYER_OPTED_OUT" }));
 
   if (hasOptedOut) {
     return (
       <Container>
-        <PlayerAnnotationsAlert player={player} />
+        <OptedOutState username={username} />
       </Container>
     );
+  }
+
+  if (player === null) {
+    // If it fails to fetch this player, fallback to only rendering the child node.
+    // This child will be the Error boundary defined in error.tsx.
+    return <Container>{children}</Container>;
   }
 
   return (
@@ -73,7 +73,7 @@ export default async function PlayerLayout(props: PropsWithChildren<PageProps>) 
         </div>
       )}
       {player.annotations !== null && player.annotations.length > 0 && (
-        <PlayerAnnotationsAlert player={player} />
+        <BlockedPlayerAlert player={player} />
       )}
       <Header {...player} />
       <div className="mt-7">
@@ -364,55 +364,48 @@ function getHiscoresURL(displayName: string, playerType: PlayerType) {
   }
 }
 
-function PlayerAnnotationsAlert(props: { player: PlayerDetailsResponse }) {
+function OptedOutState(props: { username: string }) {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+      <h1 className="text-2xl font-bold">{props.username} has opted out of tracking</h1>
+      <a
+        href="https://wiseoldman.net/discord"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 text-sm text-gray-200 underline hover:text-white"
+      >
+        Changed your mind? Contact us on Discord
+      </a>
+    </div>
+  );
+}
+
+function BlockedPlayerAlert(props: { player: PlayerDetailsResponse }) {
   const { annotations } = props.player;
   const annotationTypes = annotations === null ? [] : annotations.map((a) => a.type);
 
-  if (annotationTypes.includes(PlayerAnnotationType.OPT_OUT)) {
-    return (
-      <div className="mb-7">
-        <Alert variant="default" className="border-blue-700 bg-blue-900/10">
-          <AlertTitle>{props.player.displayName} has opted out of tracking</AlertTitle>
-          <AlertDescription>
-            <p>
-              This player has requested to be excluded from tracking. For help or more information{" "}
-              <a
-                target="_blank"
-                rel="noopener noreferrer"
-                href="https://wiseoldman.net/discord"
-                className="text-white underline"
-              >
-                contact us on Discord
-              </a>
-            </p>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
+  if (!annotationTypes.includes(PlayerAnnotationType.BLOCKED)) {
+    return null;
   }
 
-  if (annotationTypes.includes(PlayerAnnotationType.BLOCKED)) {
-    return (
-      <div className="mb-7">
-        <Alert variant="warn" className="border-blue-700 bg-blue-900/10">
-          <AlertTitle>Blocked</AlertTitle>
-          <AlertDescription>
-            <p>
-              This player has been blocked from tracking by the developers. For help or more information{" "}
-              <a
-                target="_blank"
-                rel="noopener noreferrer"
-                href="https://wiseoldman.net/discord"
-                className="text-white underline"
-              >
-                contact us on Discord
-              </a>
-            </p>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  return null;
+  return (
+    <div className="mb-7">
+      <Alert variant="warn" className="border-blue-700 bg-blue-900/10">
+        <AlertTitle>Blocked</AlertTitle>
+        <AlertDescription>
+          <p>
+            This player has been blocked from tracking by the developers. For help or more information{" "}
+            <a
+              target="_blank"
+              rel="noopener noreferrer"
+              href="https://wiseoldman.net/discord"
+              className="text-white underline"
+            >
+              contact us on Discord
+            </a>
+          </p>
+        </AlertDescription>
+      </Alert>
+    </div>
+  );
 }
