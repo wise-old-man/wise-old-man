@@ -2451,7 +2451,7 @@ describe('Player API', () => {
       expect(response.body.type).toBe(PlayerAnnotationType.OPT_OUT);
     });
 
-    it('should fetch "psikoi"', async () => {
+    it('should not fetch opted out player', async () => {
       await findOrCreatePlayers(['psikoi']);
       await api.post(`/players/psikoi/annotation`).send({
         adminPassword: process.env.SHARED_ADMIN_PASSWORD,
@@ -2459,8 +2459,9 @@ describe('Player API', () => {
       });
       const response = await api.get(`/players/psikoi`);
 
-      expect(response.status).toBe(200);
-      expect(response.body.annotations[0].type).toBe(PlayerAnnotationType.OPT_OUT);
+      expect(response.status).toBe(403);
+      expect(response.body.code).toBe('PLAYER_OPTED_OUT');
+      expect(response.body.exp).toBeUndefined();
     });
 
     it('should delete annotation', async () => {

@@ -1,13 +1,30 @@
 import { AsyncResult, complete, errored } from '@attio/fetchable';
 import prisma, { PrismaTypes } from '../../../../prisma';
-import { Metric, Period, Record } from '../../../../types';
+import { Metric, Period, PlayerAnnotationType, Record } from '../../../../types';
 import { standardizeUsername } from '../../players/player.utils';
 
 export async function findPlayerRecords(
   username: string,
   period?: Period,
   metric?: Metric
-): AsyncResult<Record[], { code: 'PLAYER_NOT_FOUND' }> {
+): AsyncResult<Record[], { code: 'PLAYER_NOT_FOUND' } | { code: 'PLAYER_OPTED_OUT' }> {
+  const player = await prisma.player.findFirst({
+    where: {
+      username: standardizeUsername(username)
+    },
+    include: {
+      annotations: true
+    }
+  });
+
+  if (player === null) {
+    return errored({ code: 'PLAYER_NOT_FOUND' });
+  }
+
+  if (player.annotations.some(a => a.type === PlayerAnnotationType.OPT_OUT)) {
+    return errored({ code: 'PLAYER_OPTED_OUT' });
+  }
+
   const query: PrismaTypes.RecordWhereInput = {
     player: {
       username: standardizeUsername(username)
@@ -21,16 +38,6 @@ export async function findPlayerRecords(
     where: { ...query },
     orderBy: { updatedAt: 'desc' }
   });
-
-  if (records.length === 0) {
-    const player = await prisma.player.findFirst({
-      where: { username: standardizeUsername(username) }
-    });
-
-    if (player === null) {
-      return errored({ code: 'PLAYER_NOT_FOUND' });
-    }
-  }
 
   return complete(records);
 }
