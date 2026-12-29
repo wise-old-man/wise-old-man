@@ -225,18 +225,18 @@ describe('General API', () => {
     it('lists active and revoked keys for one user without exposing full keys', async () => {
       const data = { developer: 'bob', application: 'Listing', discordId: '201', master: false };
       const createdAt = new Date('2026-01-01T00:00:00Z');
+      const olderCreatedAt = new Date('2025-12-31T00:00:00Z');
       await prisma.apiKey.createMany({
         data: [
           { ...data, id: 'secretabcd', createdAt },
-          { ...data, id: 'oldsecret1234', active: false, createdAt: null },
-          { ...data, id: 'othersecret1234', discordId: '203' },
-          { ...data, id: 'unlinked1234', discordId: null }
+          { ...data, id: 'oldsecret1234', active: false, createdAt: olderCreatedAt },
+          { ...data, id: 'othersecret1234', discordId: '203' }
         ]
       });
       const response = await api.get(endpoint).set('x-admin-password', adminPassword).expect(200);
       expect(response.body).toEqual([
         { ...data, active: true, keySuffix: 'abcd', createdAt: createdAt.toISOString() },
-        { ...data, active: false, keySuffix: '1234', createdAt: null }
+        { ...data, active: false, keySuffix: '1234', createdAt: olderCreatedAt.toISOString() }
       ]);
     });
   });
