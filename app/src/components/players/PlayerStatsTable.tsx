@@ -52,6 +52,11 @@ type SkillValue = SnapshotResponse["data"]["skills"][Skill];
 type BossValue = SnapshotResponse["data"]["bosses"][Boss];
 type ActivityValue = SnapshotResponse["data"]["activities"][Activity];
 
+// Unranked metrics are stored as -1 but displayed as "---" (or "<minimum").
+// Returning undefined for them, together with `sortUndefined: 1`, keeps them
+// at the end of the table in both sort directions instead of sorting as -1.
+const rankedValue = (value: number): number | undefined => (value === -1 ? undefined : value);
+
 interface PlayerStatsTableProps {
   player: PlayerDetailsResponse;
   metricType: MetricType;
@@ -245,7 +250,9 @@ function getSkillColumnDefinitions(
       },
     },
     {
-      accessorKey: "level",
+      id: "level",
+      accessorFn: (row) => rankedValue(row.level),
+      sortUndefined: 1,
       header: ({ column }) => {
         return <TableSortButton column={column}>Level</TableSortButton>;
       },
@@ -273,7 +280,9 @@ function getSkillColumnDefinitions(
       },
     },
     {
-      accessorKey: "experience",
+      id: "experience",
+      accessorFn: (row) => rankedValue(row.experience),
+      sortUndefined: 1,
       header: ({ column }) => {
         return <TableSortButton column={column}>Experience</TableSortButton>;
       },
@@ -297,7 +306,9 @@ function getSkillColumnDefinitions(
       },
     },
     {
-      accessorKey: "rank",
+      id: "rank",
+      accessorFn: (row) => rankedValue(row.rank),
+      sortUndefined: 1,
       header: ({ column }) => {
         return <TableSortButton column={column}>Rank</TableSortButton>;
       },
@@ -401,7 +412,9 @@ function getBossColumnDefinitions(player: PlayerResponse): ColumnDef<BossValue>[
       },
     },
     {
-      accessorKey: "kills",
+      id: "kills",
+      accessorFn: (row) => rankedValue(row.kills),
+      sortUndefined: 1,
       header: ({ column }) => {
         return <TableSortButton column={column}>Kills</TableSortButton>;
       },
@@ -427,7 +440,9 @@ function getBossColumnDefinitions(player: PlayerResponse): ColumnDef<BossValue>[
       },
     },
     {
-      accessorKey: "rank",
+      id: "rank",
+      accessorFn: (row) => rankedValue(row.rank),
+      sortUndefined: 1,
       header: ({ column }) => {
         return <TableSortButton column={column}>Rank</TableSortButton>;
       },
@@ -518,7 +533,9 @@ const ACTIVITY_COLUMN_DEFINITIONS: ColumnDef<ActivityValue>[] = [
     },
   },
   {
-    accessorKey: "score",
+    id: "score",
+    accessorFn: (row) => rankedValue(row.score),
+    sortUndefined: 1,
     header: ({ column }) => {
       return <TableSortButton column={column}>Score</TableSortButton>;
     },
@@ -543,7 +560,9 @@ const ACTIVITY_COLUMN_DEFINITIONS: ColumnDef<ActivityValue>[] = [
     },
   },
   {
-    accessorKey: "rank",
+    id: "rank",
+    accessorFn: (row) => rankedValue(row.rank),
+    sortUndefined: 1,
     header: ({ column }) => {
       return <TableSortButton column={column}>Rank</TableSortButton>;
     },
