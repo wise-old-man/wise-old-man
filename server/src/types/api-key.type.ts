@@ -3,7 +3,7 @@ export interface ApiKey {
   master: boolean;
   active: boolean;
   developer: string;
-  discordId: string | null;
+  discordId: string;
   application: string;
-  createdAt: Date | null;
+  createdAt: Date;
 }
