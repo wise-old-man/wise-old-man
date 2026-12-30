@@ -699,7 +699,7 @@ export default [
         description: 'Drift net fishing (81.6k hunter & 64.6k fishing xp/h)'
       },
       {
-        startExp: 24_886,
+        startExp: 247_886,
         rate: 282_663,
         description: 'Drift net fishing (95.1k hunter & 72.2k fishing xp/h)'
       },

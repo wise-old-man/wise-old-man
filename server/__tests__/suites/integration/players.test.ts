@@ -402,7 +402,7 @@ describe('Player API', () => {
       });
 
       // Using the test "main" rates, we should get this number for regular accs
-      expect(response.body.ehp).toBeCloseTo(705.19455, 4);
+      expect(response.body.ehp).toBeCloseTo(705.26397, 4);
 
       expect(playerUpdatedEvent).toHaveBeenCalledWith(
         expect.objectContaining({
