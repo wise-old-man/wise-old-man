@@ -31,19 +31,19 @@ import {
 export async function fetchGroupStatistics(
   groupId: number
 ): AsyncResult<GroupStatisticsResponse, { code: 'GROUP_NOT_FOUND' } | { code: 'GROUP_HAS_NO_MEMBERS' }> {
+  const group = await prisma.group.findFirst({
+    where: { id: groupId, deletedAt: null }
+  });
+
+  if (group === null) {
+    return errored({ code: 'GROUP_NOT_FOUND' });
+  }
+
   const memberships = await prisma.membership.findMany({
     where: { groupId }
   });
 
   if (memberships.length === 0) {
-    const group = await prisma.group.findFirst({
-      where: { id: groupId }
-    });
-
-    if (group === null) {
-      return errored({ code: 'GROUP_NOT_FOUND' });
-    }
-
     return errored({ code: 'GROUP_HAS_NO_MEMBERS' });
   }
 

@@ -14,7 +14,7 @@ export async function fetchGroupDetails(id: number): AsyncResult<
   { code: 'GROUP_NOT_FOUND' }
 > {
   const group = await prisma.group.findFirst({
-    where: { id },
+    where: { id, deletedAt: null },
     include: {
       memberships: {
         include: { player: true }
