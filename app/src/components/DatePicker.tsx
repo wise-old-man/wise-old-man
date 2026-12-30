@@ -137,7 +137,8 @@ export function DateField(props: AriaDatePickerProps<DateValue> & { isSegmented?
 }
 
 export function TimeField(props: AriaTimeFieldProps<TimeValue>) {
-  const { locale } = useLocale();
+  // Use a 24-hour time format regardless of the user's locale
+  const locale = "en-GB";
   const state = useTimeFieldState({ ...props, locale });
 
   const ref = useRef(null);
