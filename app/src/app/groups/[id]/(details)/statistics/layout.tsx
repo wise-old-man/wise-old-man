@@ -1,18 +1,11 @@
 import { PropsWithChildren } from "react";
-import { PlayerType, PlayerTypeProps } from "@wise-old-man/utils";
+import { PLAYER_TYPES, PlayerType, PlayerTypeProps } from "@wise-old-man/utils";
 import { Label } from "~/components/Label";
 import { getGroupDetails, getGroupStatistics } from "~/services/wiseoldman";
 import { GroupStatisticsNavigation } from "~/components/groups/GroupStatisticsNavigation";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-const DISPLAYED_PLAYER_TYPES = [
-  PlayerType.REGULAR,
-  PlayerType.IRONMAN,
-  PlayerType.HARDCORE,
-  PlayerType.ULTIMATE,
-];
 
 interface PageProps {
   params: {
@@ -34,7 +27,7 @@ export default async function GroupStatisticsLayout(props: PropsWithChildren<Pag
           <Stat label="# 200m skills" value={String(statistics.maxed200msCount)} />
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-1">
-          {DISPLAYED_PLAYER_TYPES.map((type) => (
+          {PLAYER_TYPES.filter((type) => type !== PlayerType.UNKNOWN).map((type) => (
             <Stat
               key={type}
               label={`# ${PlayerTypeProps[type].name}`}
