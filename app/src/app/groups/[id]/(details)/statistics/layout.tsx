@@ -1,10 +1,18 @@
 import { PropsWithChildren } from "react";
+import { PlayerType, PlayerTypeProps } from "@wise-old-man/utils";
 import { Label } from "~/components/Label";
-import { getGroupStatistics } from "~/services/wiseoldman";
+import { getGroupDetails, getGroupStatistics } from "~/services/wiseoldman";
 import { GroupStatisticsNavigation } from "~/components/groups/GroupStatisticsNavigation";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+const DISPLAYED_PLAYER_TYPES = [
+  PlayerType.REGULAR,
+  PlayerType.IRONMAN,
+  PlayerType.HARDCORE,
+  PlayerType.ULTIMATE,
+];
 
 interface PageProps {
   params: {
@@ -15,14 +23,25 @@ interface PageProps {
 export default async function GroupStatisticsLayout(props: PropsWithChildren<PageProps>) {
   const { id } = props.params;
 
-  const statistics = await getGroupStatistics(id);
+  const [group, statistics] = await Promise.all([getGroupDetails(id), getGroupStatistics(id)]);
 
   return (
     <div className="grid grid-cols-12 gap-x-4">
-      <div className="col-span-12 flex gap-3 md:col-span-3 md:flex-col">
-        <Stat label="# Maxed Overall" value={String(statistics.maxedTotalCount)} />
-        <Stat label="# Maxed Combat" value={String(statistics.maxedCombatCount)} />
-        <Stat label="# 200m skills" value={String(statistics.maxed200msCount)} />
+      <div className="col-span-12 flex flex-col gap-3 md:col-span-3">
+        <div className="flex gap-3 md:flex-col">
+          <Stat label="# Maxed Overall" value={String(statistics.maxedTotalCount)} />
+          <Stat label="# Maxed Combat" value={String(statistics.maxedCombatCount)} />
+          <Stat label="# 200m skills" value={String(statistics.maxed200msCount)} />
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-1">
+          {DISPLAYED_PLAYER_TYPES.map((type) => (
+            <Stat
+              key={type}
+              label={`# ${PlayerTypeProps[type].name}`}
+              value={String(group.memberships.filter((m) => m.player.type === type).length)}
+            />
+          ))}
+        </div>
       </div>
       <div className="col-span-12 mt-7 md:col-span-9 md:mt-0">
         <GroupStatisticsNavigation id={id} />
