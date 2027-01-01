@@ -95,7 +95,8 @@ function DeleteCompetitionForm(props: DeleteCompetitionFormProps) {
     >
       <div className="flex flex-col">
         <div className="mb-2 flex items-center">
-          <Label className="text-xs font-normal text-gray-200" htmlFor="verificationCode">
+          {/* Not htmlFor: Bitwarden won't fill inputs with a "verification code" <label> */}
+          <Label className="text-xs font-normal text-gray-200" id="competitionCodeLabel">
             Verification code
           </Label>
           <Tooltip>
@@ -118,11 +119,12 @@ function DeleteCompetitionForm(props: DeleteCompetitionFormProps) {
           </Tooltip>
         </div>
         <Input
-          id="verificationCode"
+          id="competitionCode"
+          aria-labelledby="competitionCodeLabel"
           autoFocus
           type="password"
-          name="verificationCode"
-          autoComplete="verificationCode"
+          name="competitionCode"
+          autoComplete="current-password"
           placeholder="Ex: 123-456-789"
           value={verificationCode}
           onChange={(e) => setVerificationCode(e.target.value)}

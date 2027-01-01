@@ -97,7 +97,8 @@ export function CompetitionVerificationCodeCheckDialog(
               </>
             ) : (
               <>
-                <Label className="text-xs font-normal text-gray-200" htmlFor="verificationCode">
+                {/* Not htmlFor: Bitwarden won't fill inputs with a "verification code" <label> */}
+                <Label className="text-xs font-normal text-gray-200" id="competitionCodeLabel">
                   Verification code
                 </Label>
                 <Tooltip>
@@ -122,11 +123,12 @@ export function CompetitionVerificationCodeCheckDialog(
             )}
           </div>
           <Input
-            id="verificationCode"
+            id="competitionCode"
+            aria-labelledby="competitionCodeLabel"
             type="password"
             autoFocus
-            name="verificationCode"
-            autoComplete="verificationCode"
+            name="competitionCode"
+            autoComplete="current-password"
             className={cn(hasValidated && "border-green-400")}
             placeholder="Ex: 123-456-789"
             value={verificationCode}
